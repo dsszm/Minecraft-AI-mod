@@ -107,9 +107,18 @@ flowchart LR
 - 更新日志：[CHANGELOG.md](./CHANGELOG.md)
 - 贡献指南：[CONTRIBUTING.md](./CONTRIBUTING.md)
 - 安全策略：[SECURITY.md](./SECURITY.md)
+- 法律风险与免责声明：[DISCLAIMER.md](./DISCLAIMER.md)
 - 参考致谢与原创声明：[REFERENCES.md](./REFERENCES.md)
 - 开源协议：[MIT License](./LICENSE)
 
+## ⚠️ 法律风险与免责声明
+
+- **非官方声明**：本项目为独立开源模组，**非官方 Minecraft 产品，未获得 Mojang 或 Microsoft 批准或关联**（NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT）。
+- **使用与存档风险**：软件按 [MIT License](./LICENSE)“现状（AS IS）”提供，不提供任何明示或暗示担保；请在正式存档使用前做好备份，因使用导致的存档损坏或数据丢失风险由使用者自行承担。
+- **第三方 API 费用与隐私风险**：接入云端大模型会产生第三方 API 费用（请在服务商后台设置限额）；游戏聊天与环境摘要会发送至您配置的 API 接口，请勿在聊天中输入敏感隐私或泄露 API Key，并自行遵守相关法律法规与服务商条款。
+- **AI 内容与服务器合规**：AI 发言与行为由所接入模型生成，不代表作者立场；请仅在单人世界或已获服主明确授权的多人服务器中使用，禁止用于违反服务器规则的自动化/破坏行为。
+- 完整条款及侵权通知处理方式请查阅 **[DISCLAIMER.md](./DISCLAIMER.md)**。
+
 ## 联系方式
 
-有需要请联系：[dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)
+有需要或版权/合规相关事宜请联系：[dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)

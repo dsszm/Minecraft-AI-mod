@@ -45,8 +45,16 @@
 ./gradlew build
 ```
 
-Built JARs are output to `build/libs/`. See [CHANGELOG.md](./CHANGELOG.md), [CONTRIBUTING.md](./CONTRIBUTING.md), and [REFERENCES.md](./REFERENCES.md) for more details.
+Built JARs are output to `build/libs/`. See [CHANGELOG.md](./CHANGELOG.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [DISCLAIMER.md](./DISCLAIMER.md), and [REFERENCES.md](./REFERENCES.md) for more details.
+
+## ⚠️ Legal Disclaimer & Risk Notice
+
+- **Unofficial Mod**: NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
+- **No Warranty**: Provided **"AS IS"** under the [MIT License](./LICENSE). Back up your worlds before use; authors are not liable for world corruption, crashes, or losses.
+- **Third-Party API Costs & Privacy**: Using cloud LLM endpoints incurs provider billing and sends in-game chat/world summaries to your configured endpoint. Protect your API keys, avoid sending sensitive data in chat, and follow your provider's terms and local laws.
+- **AI Output & Server Rules**: LLM-generated speech and actions do not reflect the authors' views. Only use on single-player worlds or servers where you have explicit permission.
+- See **[DISCLAIMER.md](./DISCLAIMER.md)** for the full legal notice.
 
 ## Contact
 
-For inquiries or feedback, please contact: [dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)
+For inquiries, feedback, or copyright/compliance notices, please contact: [dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)
