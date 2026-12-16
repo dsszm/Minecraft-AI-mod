@@ -50,9 +50,9 @@ Built JARs are output to `build/libs/`. See [CHANGELOG.md](./CHANGELOG.md), [CON
 ## ⚠️ Legal Disclaimer & Risk Notice
 
 - **Unofficial Mod**: NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
-- **No Warranty**: Provided **"AS IS"** under the [MIT License](./LICENSE). We suggest backing up your worlds before use; authors are not liable for world corruption, crashes, or losses.
-- **Third-Party API Costs & Privacy**: Using cloud LLM endpoints incurs provider billing and sends in-game chat/world summaries to your configured endpoint. Please protect your API keys, avoid sending sensitive data in chat, and respect your provider's terms and local laws.
-- **AI Output & Server Rules**: LLM-generated speech and actions do not reflect the authors' views. Please use this mod only on single-player worlds or servers where you have explicit permission, and avoid breaking server rules.
+- **No Warranty**: Provided **"AS IS"** under the [MIT License](./LICENSE). Back up your worlds before use; authors are not liable for world corruption, crashes, or losses.
+- **Third-Party API Costs & Privacy**: Using cloud LLM endpoints incurs provider billing and sends in-game chat/world summaries to your configured endpoint. Protect your API keys, avoid sending sensitive data in chat, and follow your provider's terms and local laws.
+- **AI Output & Server Rules**: LLM-generated speech and actions do not reflect the authors' views. Only use on single-player worlds or servers where you have explicit permission; do not use it to break server rules.
 - **AI Content Safety**: The mod does not filter AI-generated content; what the AI says depends on the model and persona you configure. Please supervise minors.
 - See **[DISCLAIMER.md](./DISCLAIMER.md)** for the full legal notice, together with [TERMS_OF_USE.md](./TERMS_OF_USE.md), [PRIVACY.md](./PRIVACY.md), and [NOTICE.md](./NOTICE.md).
 
