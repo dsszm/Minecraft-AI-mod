@@ -1,0 +1,111 @@
+# SynapsePlayer（灵犀玩家）
+
+**简体中文** | [English](./README_EN.md)
+
+[![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-62B47A?logo=minecraft)](https://www.minecraft.net/)
+[![Fabric](https://img.shields.io/badge/Loader-Fabric-DBC09E)](https://fabricmc.net/)
+[![Java 17](https://img.shields.io/badge/Java-17-orange)](https://adoptium.net/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+一个从零原创编写的 **Minecraft Java 版 1.20.1 Fabric 模组**，可将任意 **OpenAI 兼容大语言模型**（DeepSeek、本地 Ollama、OpenAI、通义千问、LM Studio、硅基流动等）直接接入游戏，使其成为一名拥有真实背包、血量、饥饿度、Tab 列表身份、物理移动与生存技能的 **AI 玩家队友**，并内置**游戏内图形化控制面板（按 `K` 键打开）**。
+
+> 无需运行外部 Node.js / Python 机器人进程，**单人世界与多人专用服务器开箱即用**。
+
+---
+
+## 系统架构
+
+```mermaid
+flowchart LR
+    Player["人类玩家 (聊天 / K键面板 / 指令)"] --> Net["Fabric 双端同步 & 指令层"]
+    Net --> Agent["SynapseAgent 双回路大脑"]
+    subgraph Fast["快回路 (20 TPS · 零延迟)"]
+        Reflex["SurvivalReflexEngine 生存本能"]
+        Skills["11项确定性技能 & 3D A* 寻路"]
+    end
+    subgraph Slow["慢回路 (异步 HTTP · 不卡主线程)"]
+        Scanner["WorldPerceptionScanner 环境快照"]
+        LLM["OpenAiCompatibleClient (DeepSeek / Ollama / OpenAI)"]
+        Parser["DirectiveParser (tool_calls / JSON / <think>过滤)"]
+    end
+    Agent --> Reflex
+    Agent --> Skills
+    Agent --> Scanner --> LLM --> Parser --> Agent
+    Reflex --> Body["SynapseServerPlayer & AiBodyController"]
+    Skills --> Body
+```
+
+---
+
+## 核心功能特点
+
+1. **原生图形化控制面板（按 `K` 键或输入 `/ai gui` 打开）**
+   - **伙伴管理页**：一键召唤/移除 AI 玩家、实时查看坐标/血量/饱食度/思考内容/错误信息、回车发消息对话、实时编辑性格人设，内置 **8 个免打字快捷按钮**（`跟随我`、`去砍树`、`挖石头`、`建庇护所`、`切换模式`、`停止行动`、`传送过来`、`移除 AI`）。
+   - **API 设置页**：内置 **DeepSeek / DeepSeek-R1 / 本地 Ollama / OpenAI / 通义千问** 一键预设，以及 **「⚡ 测试 API 连接」** 实时连通性与耗时检测。
+2. **真实服务端虚拟玩家内核 (`dev.synapseplayer.entity`)**
+   - `SynapseServerPlayer` 继承 `ServerPlayerEntity`，通过基于 Netty `EmbeddedChannel` 的 `VirtualClientConnection` 与 `VirtualPlayNetworkHandler` 注册进原版 `PlayerManager`。
+   - `AiBodyController` 在服务端驱动真实重力、行走/疾跑/跳跃、涉水游泳、摔落伤害、方块挖掘进度与自动换工具、方块放置、近战攻速冷却、进食与掉落物拾取。
+3. **有界 3D A* 寻路与结构化感知 (`dev.synapseplayer.navigation` & `dev.synapseplayer.perception`)**
+   - `VoxelPathfinder` 专为 2 格高玩家设计：支持防挤角对角行走、1 格爬升、1–3 格安全下落、涉水、避开岩浆/火焰/仙人掌，以及节点预算截断下的部分路径推进。
+   - `WorldPerceptionScanner` 使用零 GC 游标扫描周边实体与关键方块，输出低 Token 高信号的环境快照。
+4. **快慢双回路 AI 决策 (`dev.synapseplayer.brain`)**
+   - **快回路（20 TPS）**：岩浆/着火逃离、溺水上浮、敌对怪物追踪反击/残血撤退、反射进食（不会在被人类队友轻打时盲目攻击队友）。
+   - **慢回路（异步 HTTP）**：基于 Java 17 内置 `HttpClient`（支持单人切换存档自动恢复线程池），同时兼容 OpenAI 原生 `tool_calls`、JSON 代码块回退与 `<think>...</think>` 思维链过滤。
+5. **确定性玩家技能与实时配方合成 (`dev.synapseplayer.skills`)**
+   - 内置 11 种技能：采集挖矿、真实 `RecipeManager` 合成（缺工作台时自动寻路或放置随身工作台）、方块放置、5×5×3 生存庇护所建造、移动、跟随、战斗、进食、给玩家递送物品、探索与观察。默认保护玩家箱子、床、熔炉、信标与刷怪笼。
+
+---
+
+## 安装要求与步骤
+
+- **Minecraft**: `1.20.1` (Java Edition)
+- **Java**: `JDK / JRE 17+`
+- **模组加载器**: [Fabric Loader](https://fabricmc.net/) `>= 0.15.0`
+- **前置模组**: [Fabric API](https://modrinth.com/mod/fabric-api) (`1.20.1` 对应版本)
+
+1. 从 [Releases](../../releases) 下载最新 `synapseplayer-1.1.0.jar`（或自行执行 `./gradlew build` 编译，位于 `build/libs/synapseplayer-1.1.0.jar`）。
+2. 将 `synapseplayer-1.1.0.jar` 与 `fabric-api` 放入 Minecraft 1.20.1 Fabric 版本的 `mods/` 文件夹。
+3. 进入任意世界，按 **`K` 键** 打开控制面板：
+   - 切换到 **「API设置」**，点击你的服务商预设（如 `DeepSeek` 或 `本地Ollama`），填入 API Key，点 **「✔ 保存配置」**，再点 **「⚡ 测试 API 连接」** 确认连通。
+   - 切回 **「伙伴管理」**，点 **「+ 召唤 AI」**，即可开始互动！
+
+> 配置文件示例参见 [docs/config.example.json](./docs/config.example.json)（运行时自动生成于 `config/synapseplayer.json`）。也支持通过系统环境变量 `SYNAPSE_API_KEY` 或 `OPENAI_API_KEY` 提供密钥，避免明文保存。
+
+---
+
+## 常用指令与聊天互动
+
+除了按 **`K` 键** 使用图形面板，也可使用 `/ai`（别名 `/synapse`）指令或在聊天栏直接对话：
+
+| 指令 | 说明 |
+| --- | --- |
+| `/ai gui` | 打开图形化控制面板（等同按 `K` 键） |
+| `/ai spawn <名字> [autonomous\|assistant\|passive]` | 在你面前召唤一名 AI 玩家 |
+| `/ai remove <名字>` | 移除指定 AI 玩家 |
+| `/ai list` / `/ai status <名字>` | 查看在线 AI 列表或详细思考与错误状态 |
+| `/ai ask <名字> <内容>` | 向 AI 发送指令或对话 |
+| `/ai mode <名字> <模式>` / `/ai persona <名字> <人设>` | 切换模式或性格人设 |
+| `/ai stop <名字>` | 中止当前任务 |
+| `/ai config show\|reload\|set <键> <值>` | 查看、重载或热更新配置 |
+
+- **自然聊天**：单名 AI 在你 48 格内时直接打字即可对话；多名 AI 在线时可用 `@名字` 或 `@all` 呼叫。
+
+---
+
+## 本地编译与测试
+
+```bash
+# Windows
+.\gradlew.bat build
+
+# Linux / macOS
+./gradlew build
+```
+
+## 更多文档
+
+- 更新日志：[CHANGELOG.md](./CHANGELOG.md)
+- 贡献指南：[CONTRIBUTING.md](./CONTRIBUTING.md)
+- 安全策略：[SECURITY.md](./SECURITY.md)
+- 参考致谢与原创声明：[REFERENCES.md](./REFERENCES.md)
+- 开源协议：[MIT License](./LICENSE)

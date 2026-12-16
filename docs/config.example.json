@@ -1,0 +1,18 @@
+{
+  "apiBaseUrl": "https://api.deepseek.com/v1",
+  "apiKey": "REPLACE_WITH_YOUR_API_KEY_OR_LEAVE_EMPTY_FOR_OLLAMA",
+  "model": "deepseek-chat",
+  "temperature": 0.4,
+  "maxTokens": 600,
+  "requestTimeoutSeconds": 30,
+  "thinkIntervalTicks": 100,
+  "language": "zh-CN",
+  "defaultPersona": "你是一名友善、机智、乐于合作的《我的世界》生存玩家队友，说话自然简短，擅长采集、合成、建造与探险。",
+  "maxActiveAgents": 4,
+  "enableChatMentions": true,
+  "allowDestructiveActions": false,
+  "maxPathfindNodes": 400,
+  "perceptionBlockRadius": 14,
+  "perceptionEntityRadius": 24,
+  "useToolCalling": true
+}

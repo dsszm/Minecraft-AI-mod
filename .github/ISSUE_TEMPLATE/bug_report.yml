@@ -1,0 +1,47 @@
+name: Bug Report / 问题反馈
+description: 报告模组崩溃、AI 异常行为或接口连接问题
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Problem Description
+      description: 请清晰描述遇到了什么问题，以及预期表现。
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境 / Environment
+      placeholder: "例如: MC 1.20.1 / Fabric Loader 0.16.9 / Fabric API 0.92.13 / SynapsePlayer 1.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: provider
+    attributes:
+      label: 使用的模型与接口 / LLM Provider & Model
+      placeholder: "例如: DeepSeek (deepseek-chat) / 本地 Ollama (qwen2.5:7b) / OpenAI"
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      placeholder: |
+        1. 按 K 打开面板...
+        2. 召唤 AI 玩家...
+        3. 观察到异常...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志 / Logs (请先隐藏你的 API Key!)
+      description: 请粘贴 logs/latest.log 中与 SynapsePlayer 相关的报错片段（务必删除或打码 API Key）。
+      render: text
+    validations:
+      required: false

@@ -1,0 +1,30 @@
+# Gradle & Build outputs
+.gradle/
+build/
+out/
+
+# Minecraft runtime & logs
+run/
+logs/
+crash-reports/
+*.log
+*.jfr
+
+# Local secrets & user-specific runtime configs (NEVER commit real API keys!)
+config/synapseplayer.json
+synapseplayer.json
+.env
+.env.*
+
+# IDE & OS files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
+desktop.ini

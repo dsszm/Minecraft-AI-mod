@@ -1,0 +1,19 @@
+name: Feature Request / 功能建议
+description: 提议新的 AI 技能、界面优化或版本适配
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 希望新增的功能 / Proposed Feature
+      description: 描述你希望 AI 玩家新增什么能力或交互方式（例如熔炉烧炼、箱子存取、支持 MC 1.21.1 等）。
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: 使用场景与细节 / Use Case & Details
+      description: 简述该功能在实际游玩中的体验效果。
+    validations:
+      required: false

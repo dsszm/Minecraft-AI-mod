@@ -1,0 +1,21 @@
+* text=auto eol=lf
+
+# Ensure Gradle wrapper works cleanly across Linux/macOS CI and Windows
+gradlew text eol=lf
+*.sh text eol=lf
+gradlew.bat text eol=crlf
+*.bat text eol=crlf
+
+# Source & configuration files
+*.java text eol=lf
+*.gradle text eol=lf
+*.properties text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+
+# Binary assets
+*.jar binary
+*.png binary
+*.ico binary
