@@ -44,7 +44,7 @@
 1. 权利人的身份证明与联系方式；
 2. 主张权利的具体内容及权属证明（如著作权登记证书、商标注册证）；
 3. 被指控侵权内容在本仓库中的准确位置（文件路径或链接）；
-4. 声明“通知内容真实、愿为不实指控承担责任”的书面承诺。
+4. 说明“通知内容真实、愿为不实通知承担相应责任”的承诺。
 
 - 收件邮箱：[dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)
 - 我们将在核实后及时处理（包括下架或修正相关内容），必要时将处理结果反馈给您。
@@ -94,7 +94,7 @@ If you believe any content in this project infringes your rights (copyright, tra
 1. Proof of identity and contact details of the rights holder;
 2. The specific right claimed and ownership evidence (e.g. registration certificate);
 3. The exact location of the allegedly infringing content in this repository (file path or link);
-4. A written statement that the notice is accurate and that you accept liability for false claims.
+4. A statement that the notice is accurate and that you accept responsibility for false notices.
 
 - Address: [dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)
 - We will handle verified notices promptly (including removal or correction) and report back where appropriate.

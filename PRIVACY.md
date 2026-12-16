@@ -42,12 +42,12 @@
 
 1. API Key 仅保存在您设备本地的 `config/synapseplayer.json` 中，或通过环境变量 `SYNAPSE_API_KEY` / `OPENAI_API_KEY` 注入（推荐后者，可避免明文落盘）。
 2. 本模组不会将密钥上传至任何服务器；网络同步数据包（`S2C_SYNC_STATE`）仅下发脱敏摘要，原始密钥绝不明文广播（见 [SECURITY.md](./SECURITY.md)）。
-3. 请勿将含真实密钥的配置文件上传至 GitHub、群聊或公开网盘；因密钥泄露造成的损失由使用者自行承担。
+3. 恳请不要将含真实密钥的配置文件上传至 GitHub、群聊或公开网盘；万一密钥泄露，由此产生的损失需要由使用者自行承担。
 
 ## 第六条 未成年人保护
 
 1. 本模组不设置账户体系，不主动收集任何可识别个人身份的信息。
-2. Minecraft 玩家中包含未成年人。监护人或家长应了解并监督未成年人使用本模组，包括可能产生的第三方 API 费用与对话内容，并帮助其遵守相应服务商的年龄要求与服务条款。
+2. Minecraft 玩家中包含未成年人。建议监护人或家长了解并留意未成年人的使用情况，包括可能产生的第三方 API 费用与对话内容，并帮助其遵守相应服务商的年龄要求与服务条款。另外，本模组不对 AI 生成的内容进行过滤（见 [DISCLAIMER.md](./DISCLAIMER.md) 第四条），请结合实际情况决定是否让未成年人使用。
 
 ## 第七条 您的权利与选择
 
@@ -65,7 +65,7 @@
 ## 第九条 政策更新
 
 1. 本政策可能随模组更新而调整；更新后的政策将在本仓库中发布，重大变更将在 [CHANGELOG.md](./CHANGELOG.md) 中提示。
-2. 政策变更后继续使用本模组，视为您接受更新后的政策；如不同意，请停止使用并删除本模组。
+2. 政策更新后，如您继续使用本模组，视为您接受新的内容；若您不认同，可以选择停止使用并删除本模组。
 
 ## 第十条 联系我们
 
@@ -120,12 +120,12 @@
 
 1. Keys are stored only in your local `config/synapseplayer.json`, or injected via the `SYNAPSE_API_KEY` / `OPENAI_API_KEY` environment variables (recommended, avoids plaintext on disk).
 2. The mod never uploads keys anywhere; sync packets (`S2C_SYNC_STATE`) carry only masked digests, never the raw key (see [SECURITY.md](./SECURITY.md)).
-3. Never upload config files containing real keys to GitHub, chat groups, or public storage; losses from leaked keys are your responsibility.
+3. Please avoid uploading config files containing real keys to GitHub, chat groups, or public storage; if a key is leaked, resulting losses will need to be borne by the user.
 
 ### Article 6 — Minors
 
 1. The mod has no account system and does not actively collect identifying information.
-2. Minecraft's audience includes minors. Parents or guardians should supervise minors' use, including possible third-party API costs and conversation content, and help them comply with the provider's age requirements and terms.
+2. Minecraft's audience includes minors. Parents or guardians are encouraged to stay aware of minors' usage, including possible third-party API costs and conversation content, and to help them comply with the provider's age requirements and terms. Note that the Mod does not filter AI-generated content (see [DISCLAIMER.md](./DISCLAIMER.md), Article 4); please decide accordingly whether minors should use it.
 
 ### Article 7 — Your Rights and Choices
 
@@ -143,7 +143,7 @@
 ### Article 9 — Policy Updates
 
 1. This policy may be updated alongside the mod; updates are published in this repository, with material changes noted in [CHANGELOG.md](./CHANGELOG.md).
-2. Continued use after an update constitutes acceptance; otherwise, stop using and delete the mod.
+2. Continuing to use the Mod after an update means you accept the new content; if you do not, you may choose to stop using and delete the Mod.
 
 ### Article 10 — Contact
 

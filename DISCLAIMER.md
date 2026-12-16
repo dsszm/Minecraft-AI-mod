@@ -1,39 +1,40 @@
 # 法律风险提示与免责声明 / Legal Disclaimer & Risk Notice
 
-在使用、修改、分发或二次开发 **SynapsePlayer（灵犀玩家）**（以下简称“本项目”）之前，请务必仔细阅读以下全部声明。继续下载、安装或使用本项目，即视为您已充分理解并同意承担相关风险与责任。
+在下载、安装、使用、修改或分发 **SynapsePlayer（灵犀玩家）**（以下简称“本项目”）之前，恳请您花一点时间阅读以下声明。继续下载、安装或使用本项目，即表示您已了解并接受其中的风险说明与责任安排。
 
 ---
 
 ## 一、中文声明
 
 ### 1. 非官方产品与商标声明
-- 本项目为社区独立开发的第三方开源模组，**非官方《我的世界》（Minecraft）产品，未获得 Mojang Studios 或 Microsoft 的批准，亦与 Mojang Studios 或 Microsoft 无任何关联**。
+- 本项目是社区独立开发的第三方开源模组。需要说明的是，它**并非官方《我的世界》（Minecraft）产品，未经 Mojang Studios 或 Microsoft 批准，与 Mojang Studios 或 Microsoft 之间也不存在关联**。
 - `Minecraft` 及其相关名称、标识均为 Mojang Synergies AB / Microsoft Corporation 的注册商标。
 
 ### 2. 免责与无担保条款（MIT License）
-- 本项目遵循 [MIT License](./LICENSE)，按 **“现状（AS IS）”** 提供，不附带任何明示或暗示的适销性、特定用途适用性或不侵权担保。
-- 在任何情况下，本项目作者及贡献者均不对因使用或无法使用本项目所导致的任何直接、间接、偶然、特殊或后果性损失承担责任，包括但不限于：**游戏存档损坏、物品/建筑丢失、服务器崩溃、数据泄露或经济损失**。强烈建议在正式存档使用前做好完整备份。
+- 本项目依据 [MIT License](./LICENSE) 开源，按 **“现状（AS IS）”** 提供，不附带任何明示或暗示的适销性、特定用途适用性或不侵权担保。
+- 在适用法律允许的范围内，本项目作者及贡献者不对因使用或无法使用本项目导致的任何直接、间接、偶然、特殊或后果性损失承担责任，例如**游戏存档损坏、物品/建筑丢失、服务器崩溃、数据泄露或经济损失**等。恳请您在正式存档使用前做好完整备份，这样万一出现问题也能及时恢复。
 
 ### 3. 第三方 AI 接口费用、隐私与合规风险
-- **费用风险**：接入云端大语言模型（如 OpenAI、DeepSeek、通义千问等）会产生按 Token 计费的 API 调用费用。自主模式（`autonomous`）与高频聊天可能持续消耗额度，请务必在对应模型平台设置消费限额，**所有 API 费用均由使用者自行承担**。
-- **数据隐私风险**：启用 AI 功能后，游戏内的玩家聊天消息、附近地形/实体摘要与状态信息将通过 HTTPS/HTTP 发送至您自行配置的第三方 API 接口。请勿在游戏聊天栏输入真实姓名、密码、密钥或其他个人敏感信息。
-- **密钥保管风险**：请妥善保管您的 `apiKey`，切勿将其明文上传至公开代码仓库、论坛或截图分享；因密钥泄露造成的盗刷损失由使用者自行负责。
-- **合规使用**：接入第三方大模型及跨境网络服务时，请自行遵守您所在国家/地区的法律法规以及所选模型服务商的服务条款（Terms of Service）。
+- **费用风险**：接入云端大语言模型（如 OpenAI、DeepSeek、通义千问等）会产生按 Token 计费的 API 费用，自主模式（`autonomous`）与高频聊天可能持续消耗额度。这部分费用需要由使用者自己承担，建议您在对应模型平台设置消费限额。
+- **数据隐私风险**：启用 AI 功能后，游戏内的聊天消息、附近地形/实体摘要与状态信息会通过 HTTPS/HTTP 发送至您自行配置的第三方 API 接口。建议不要在游戏聊天栏输入真实姓名、密码、密钥或其他敏感信息。
+- **密钥保管风险**：恳请妥善保管您的 `apiKey`，不要将其明文上传至公开代码仓库、论坛或截图分享；万一密钥泄露，由此产生的盗刷等损失需要由使用者自行承担。
+- **合规使用**：接入第三方大模型及跨境网络服务时，请留意您所在国家/地区的法律法规以及所选模型服务商的服务条款（Terms of Service）。
 
-### 4. AI 生成内容与行为风险
-- AI 玩家的发言与游戏内决策均由用户自行配置的大语言模型实时生成，**不代表本项目作者及贡献者的观点或立场**。
-- 大语言模型存在“幻觉”与不可预测性，尽管模组内置了基础方块保护机制，仍可能出现意外挖掘、误操作或角色阵亡等情况，请谨慎在珍贵建筑区域开启高权限或破坏性配置（`allowDestructiveActions`）。
+### 4. AI 生成内容、行为与内容安全风险
+- AI 玩家的发言与游戏内决策均由您自行配置的大语言模型实时生成，**并不代表本项目作者及贡献者的观点或立场**。
+- 大语言模型存在“幻觉”与不可预测性，尽管模组内置了基础方块保护机制，仍可能出现意外挖掘、误操作或角色阵亡等情况，建议在珍贵建筑区域谨慎开启高权限或破坏性配置（`allowDestructiveActions`）。
+- **内容安全**：本模组不对 AI 生成的内容进行任何过滤或审核，输出内容完全取决于您所配置的模型及其人设（persona）。考虑到 Minecraft 玩家中包含未成年人，建议：① 不要让未成年人在无人陪同的情况下使用未受控的模型；② 在 AI 玩家的人设中写入内容规范；③ 优先选用自带内容安全策略的模型服务。
 
 ### 5. 多人服务器规则与封禁风险
-- 本项目为服务端/客户端模组，**仅限用于单人世界、本人架设的服务器或已获得服主明确书面/口头许可的多人服务器**。
-- 严禁将本项目用于绕过服务器限制、恶意刷屏、破坏他人建筑、挂机牟利或违反公共服务器规则的行为；因违规使用导致的服务器封禁、账号处罚或纠纷，全部后果由使用者自行承担。
+- 本项目为服务端/客户端模组，**适合在单人世界、您本人架设的服务器，或已获得服主明确许可的多人服务器上使用**。
+- 恳请不要将本项目用于绕过服务器限制、恶意刷屏、破坏他人建筑、挂机牟利等违反公共服务器规则的行为；如果因此出现服务器封禁、账号处罚或纠纷，相关后果需要由使用者自行承担。
 
 ### 6. 知识产权与权利通知
 - 本项目全部源代码均独立原创编写，架构设计阶段参考的公开开源项目与官方文档均已如实列明于 [REFERENCES.md](./REFERENCES.md)。
-- 如任何个人、团队或机构认为本项目中的代码、文档或资源存在侵犯合法权益的情形，请携带权属说明发送邮件至 **[dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)**，我们将在核实后第一时间下架或修正相关内容。
+- 如任何个人、团队或机构认为本项目中的代码、文档或资源存在侵犯合法权益的情形，欢迎携带权属说明邮件至 **[dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)**，我们会在核实后第一时间下架或修正相关内容。
 
 ### 7. 关联法律文件
-- 使用条款（许可范围、允许与禁止用途、责任限制与赔偿、适用法律与争议解决）：[TERMS_OF_USE.md](./TERMS_OF_USE.md)
+- 使用条款（许可范围、允许与恳请避免的用途、责任限制与赔偿、适用法律与争议解决）：[TERMS_OF_USE.md](./TERMS_OF_USE.md)
 - 隐私政策（零遥测承诺、数据处理、密钥保管、未成年人保护）：[PRIVACY.md](./PRIVACY.md)
 - 第三方声明（商标通知、游戏许可合规、第三方组件许可、侵权通知程序）：[NOTICE.md](./NOTICE.md)
 
@@ -41,10 +42,11 @@
 
 ## II. English Disclaimer
 
-- **Unofficial Mod Notice**: NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
-- **No Warranty**: This software is provided **"AS IS"** under the [MIT License](./LICENSE), without warranty of any kind. Always back up your Minecraft worlds before installing mods. The authors and contributors shall not be liable for world corruption, data loss, server downtime, or any damages arising from use of this mod.
-- **Third-Party LLM API Costs & Privacy**: Connecting cloud LLM providers (OpenAI, DeepSeek, Qwen, etc.) incurs API usage fees billed by your chosen provider. In-game chat messages and summarized world context are transmitted to the configured API endpoint. Do not enter sensitive personal data in game chat, keep your API keys confidential, and comply with your provider's terms of service and applicable laws.
+- **Unofficial Mod Notice**: This is a community-made, third-party open-source mod. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
+- **No Warranty**: Provided **"AS IS"** under the [MIT License](./LICENSE), without warranty of any kind. We kindly suggest backing up your Minecraft worlds before installing mods; to the extent permitted by law, the authors and contributors are not liable for world corruption, data loss, server downtime, or any damages arising from use of this mod.
+- **Third-Party LLM API Costs & Privacy**: Connecting cloud LLM providers (OpenAI, DeepSeek, Qwen, etc.) incurs API usage fees billed by your chosen provider; these fees are borne by the user, and setting spending limits is recommended. In-game chat messages and summarized world context are transmitted to the configured API endpoint. We suggest not entering sensitive personal data in game chat; please keep your API keys safe and respect your provider's terms of service and applicable laws.
 - **AI-Generated Content**: All chat responses and autonomous decisions are generated by the user-configured LLM and do not represent the views of the mod authors.
-- **Multiplayer Compliance**: Use this mod only in single-player worlds or multiplayer servers where you have explicit administrator/owner authorization. Users bear sole responsibility for complying with server rules and policies.
+- **AI Content Safety**: The mod does not filter or moderate AI-generated content; output depends entirely on the model and persona you configure. Since Minecraft's audience includes minors, we suggest: (1) not letting minors use unmoderated models unsupervised; (2) writing content guidelines into the AI player's persona; (3) preferring providers with built-in content safety policies.
+- **Multiplayer Compliance**: This mod is intended for single-player worlds, servers you operate, or multiplayer servers where you have explicit administrator/owner authorization. Please avoid using it to bypass server restrictions or disrupt others' experience; consequences such as bans are borne by the user.
 - **IP / Takedown Contact**: All source code is originally authored (architectural references listed in [REFERENCES.md](./REFERENCES.md)). For any legal or copyright inquiries, contact **[dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)**.
 - **Related legal documents**: [TERMS_OF_USE.md](./TERMS_OF_USE.md) (terms of use), [PRIVACY.md](./PRIVACY.md) (privacy policy), [NOTICE.md](./NOTICE.md) (third-party & trademark notices).
