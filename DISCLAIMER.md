@@ -33,9 +33,9 @@
 - 如任何个人、团队或机构认为本项目中的代码、文档或资源存在侵犯合法权益的情形，请携带权属说明发送邮件至 **[dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)**，我们将在核实后第一时间下架或修正相关内容。
 
 ### 7. 关联法律文件
-- 使用条款（含禁止用途、条款终止与适用法律）：[TERMS_OF_USE.md](./TERMS_OF_USE.md)
-- 隐私政策（数据本地处理、第三方模型数据传输、密钥保管、未成年人提示）：[PRIVACY.md](./PRIVACY.md)
-- 第三方声明与商标通知（Mojang/Microsoft 商标、第三方组件许可）：[NOTICE.md](./NOTICE.md)
+- 使用条款（许可范围、允许与禁止用途、责任限制与赔偿、适用法律与争议解决）：[TERMS_OF_USE.md](./TERMS_OF_USE.md)
+- 隐私政策（零遥测承诺、数据处理、密钥保管、未成年人保护）：[PRIVACY.md](./PRIVACY.md)
+- 第三方声明（商标通知、游戏许可合规、第三方组件许可、侵权通知程序）：[NOTICE.md](./NOTICE.md)
 
 ---
 
