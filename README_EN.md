@@ -46,3 +46,7 @@
 ```
 
 Built JARs are output to `build/libs/`. See [CHANGELOG.md](./CHANGELOG.md), [CONTRIBUTING.md](./CONTRIBUTING.md), and [REFERENCES.md](./REFERENCES.md) for more details.
+
+## Contact
+
+For inquiries or feedback, please contact: [dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)

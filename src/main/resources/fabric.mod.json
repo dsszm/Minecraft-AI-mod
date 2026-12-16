@@ -7,7 +7,12 @@
   "authors": [
     "SynapsePlayer Contributors"
   ],
-  "contact": {},
+  "contact": {
+    "homepage": "https://github.com/dsszm/Minecraft-AI-mod",
+    "sources": "https://github.com/dsszm/Minecraft-AI-mod",
+    "issues": "https://github.com/dsszm/Minecraft-AI-mod/issues",
+    "email": "dashuaishizhimao@qq.com"
+  },
   "license": "MIT",
   "icon": "assets/synapseplayer/icon.png",
   "environment": "*",

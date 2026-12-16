@@ -109,3 +109,7 @@ flowchart LR
 - 安全策略：[SECURITY.md](./SECURITY.md)
 - 参考致谢与原创声明：[REFERENCES.md](./REFERENCES.md)
 - 开源协议：[MIT License](./LICENSE)
+
+## 联系方式
+
+有需要请联系：[dashuaishizhimao@qq.com](mailto:dashuaishizhimao@qq.com)
