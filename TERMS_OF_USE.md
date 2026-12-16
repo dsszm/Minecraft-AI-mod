@@ -69,7 +69,7 @@
 
 ## 第九条 赔偿
 
-因您违反本条款、Mojang EULA 或法律法规，导致任何第三方（包括 Mojang、模型服务商、服务器管理员）向开发者提出索赔、诉讼或行政处罚的，您应独立处理相关事宜，并赔偿开发者因此遭受的合理损失（包括律师费）。
+因您违反本条款、Mojang EULA 或法律法规，导致任何第三方（包括 Mojang、模型服务商、服务器管理员）向开发者提出索赔或行政处罚的，您应独立处理相关事宜，并赔偿开发者因此遭受的合理损失（包括律师费）。
 
 ## 第十条 协议的终止与存续
 
@@ -79,8 +79,8 @@
 
 ## 第十一条 适用法律与争议解决
 
-1. 本条款的订立、效力、解释、履行与争议解决，适用**中华人民共和国法律**（不包括冲突法规范）。
-2. 因本条款产生的争议，双方应先行友好协商；协商不成的，任何一方可提交**开发者经常居住地有管辖权的人民法院**诉讼解决。
+1. 本条款的订立、效力、解释与履行，适用**中华人民共和国法律**（不包括冲突法规范）。
+2. 因本条款产生的任何争议，双方应本着诚信原则友好协商解决。
 3. 本条款中英文版本如有歧义，**以中文版本为准**。
 
 ## 第十二条 可分性与完整协议
@@ -173,7 +173,7 @@ The Mod is provided **"AS IS"**, without warranties of any kind, express or impl
 
 ### Article 9 — Indemnification
 
-If your breach of these Terms, the Mojang EULA, or applicable law causes any third party (including Mojang, model providers, or server administrators) to bring claims, suits, or administrative penalties against the developers, you shall handle such matters independently and indemnify the developers for reasonable losses incurred, including attorneys' fees.
+If your breach of these Terms, the Mojang EULA, or applicable law causes any third party (including Mojang, model providers, or server administrators) to bring claims or administrative penalties against the developers, you shall handle such matters independently and indemnify the developers for reasonable losses incurred, including attorneys' fees.
 
 ### Article 10 — Termination and Survival
 
@@ -184,7 +184,7 @@ If your breach of these Terms, the Mojang EULA, or applicable law causes any thi
 ### Article 11 — Governing Law and Dispute Resolution
 
 1. These Terms are governed by the **laws of the People's Republic of China**, excluding conflict-of-law rules.
-2. Disputes shall first be resolved by friendly negotiation; failing that, either party may submit to the competent people's court at the developers' habitual residence.
+2. Any dispute arising from these Terms shall be resolved by the parties in good faith through friendly negotiation.
 3. In case of ambiguity between the Chinese and English versions, **the Chinese version prevails**.
 
 ### Article 12 — Severability and Entire Agreement
