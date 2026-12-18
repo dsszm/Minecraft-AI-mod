@@ -1,11 +1,14 @@
 # SynapsePlayer（灵犀玩家）
 
-**简体中文** | [English](./README_EN.md)
+**简体中文** | [English](./README_EN.md) | [Forge 1.20.1 分支](../../tree/forge-1.20.1)
 
 [![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-62B47A?logo=minecraft)](https://www.minecraft.net/)
 [![Fabric](https://img.shields.io/badge/Loader-Fabric-DBC09E)](https://fabricmc.net/)
+[![Forge](https://img.shields.io/badge/Loader-Forge%2047.2%2B-3F51B5)](../../tree/forge-1.20.1)
 [![Java 17](https://img.shields.io/badge/Java-17-orange)](https://adoptium.net/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+> **多加载器支持**：当前 `main` 分支为 **Fabric 1.20.1** 版本；**Forge 1.20.1** 版本位于 [`forge-1.20.1`](../../tree/forge-1.20.1) 分支，两者的成品 JAR 均可在 [Releases](../../releases) 中下载。
 
 一个从零原创编写的 **Minecraft Java 版 1.20.1 Fabric 模组**，可将任意 **OpenAI 兼容大语言模型**（DeepSeek、本地 Ollama、OpenAI、通义千问、LM Studio、硅基流动等）直接接入游戏，使其成为一名拥有真实背包、血量、饥饿度、Tab 列表身份、物理移动与生存技能的 **AI 玩家队友**，并内置**游戏内图形化控制面板（按 `K` 键打开）**。
 

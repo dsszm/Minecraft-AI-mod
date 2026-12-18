@@ -1,11 +1,14 @@
 # SynapsePlayer
 
-[简体中文](./README.md) | **English**
+[简体中文](./README.md) | **English** | [Forge 1.20.1 Branch](../../tree/forge-1.20.1)
 
 [![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-62B47A?logo=minecraft)](https://www.minecraft.net/)
 [![Fabric](https://img.shields.io/badge/Loader-Fabric-DBC09E)](https://fabricmc.net/)
+[![Forge](https://img.shields.io/badge/Loader-Forge%2047.2%2B-3F51B5)](../../tree/forge-1.20.1)
 [![Java 17](https://img.shields.io/badge/Java-17-orange)](https://adoptium.net/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+> **Multi-Loader Support**: The `main` branch targets **Fabric 1.20.1**. The **Forge 1.20.1** port is available on the [`forge-1.20.1`](../../tree/forge-1.20.1) branch, with prebuilt JARs for both loaders in [Releases](../../releases).
 
 **SynapsePlayer** is an original **Minecraft 1.20.1 Fabric mod** that brings any **OpenAI-compatible LLM** (DeepSeek, local Ollama, OpenAI, Qwen/DashScope, LM Studio, SiliconFlow, etc.) directly into your world as a genuine server-side player — complete with a native in-game GUI control panel, real 36-slot inventory, health/hunger physics, 3D A* pathfinding, crafting, building, combat, and natural chat.
 
