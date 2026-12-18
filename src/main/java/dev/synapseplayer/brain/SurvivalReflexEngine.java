@@ -1,14 +1,14 @@
 package dev.synapseplayer.brain;
 
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -33,11 +33,11 @@ public final class SurvivalReflexEngine {
     private int attackerMemoryTicks = 0;
 
     // Brief flinch/step-back when accidentally tapped by a human teammate
-    private PlayerEntity recentHumanHitter = null;
+    private Player recentHumanHitter = null;
     private int humanFlinchTicks = 0;
 
     public void notifyAttackedBy(Entity attacker) {
-        if (attacker instanceof PlayerEntity human) {
+        if (attacker instanceof Player human) {
             // Do NOT aggressively attack friendly human players; just look at them & step back briefly
             this.recentHumanHitter = human;
             this.humanFlinchTicks = 20;
@@ -60,19 +60,19 @@ public final class SurvivalReflexEngine {
         if (humanFlinchTicks > 0) {
             humanFlinchTicks--;
             if (recentHumanHitter != null && recentHumanHitter.isAlive()
-                    && recentHumanHitter.getWorld() == player.getServerWorld()) {
+                    && recentHumanHitter.level() == player.serverLevel()) {
                 player.getBodyController().lookAt(recentHumanHitter);
-                double distSq = player.squaredDistanceTo(recentHumanHitter);
+                double distSq = player.distanceToSqr(recentHumanHitter);
                 if (distSq < 9.0) {
-                    Vec3d away = player.getPos().subtract(recentHumanHitter.getPos());
+                    Vec3 away = player.position().subtract(recentHumanHitter.position());
                     double len = Math.max(0.01, Math.sqrt(away.x * away.x + away.z * away.z));
                     player.getBodyController().steerToward(
-                            player.getPos().add((away.x / len) * 2.5, 0, (away.z / len) * 2.5), false);
+                            player.position().add((away.x / len) * 2.5, 0, (away.z / len) * 2.5), false);
                 }
                 if (humanFlinchTicks == 0) {
                     recentHumanHitter = null;
                 }
-                return new ReflexDecision(true, "Backing away after hit by " + recentHumanHitter.getEntityName());
+                return new ReflexDecision(true, "Backing away after hit by " + recentHumanHitter.getScoreboardName());
             } else {
                 recentHumanHitter = null;
                 humanFlinchTicks = 0;
@@ -81,7 +81,7 @@ public final class SurvivalReflexEngine {
 
         // 1. Escape lava or fire immediately
         if (player.isInLava() || player.isOnFire()) {
-            Vec3d safeEscape = findSafeEscapeDirection(player);
+            Vec3 safeEscape = findSafeEscapeDirection(player);
             if (safeEscape != null) {
                 player.getBodyController().steerToward(safeEscape, true);
                 player.getBodyController().requestJump();
@@ -93,7 +93,7 @@ public final class SurvivalReflexEngine {
         }
 
         // 2. Swim upward if drowning
-        if (player.isSubmergedInWater() && player.getAir() < player.getMaxAir() * 0.55) {
+        if (player.isUnderWater() && player.getAirSupply() < player.getMaxAirSupply() * 0.55) {
             player.getBodyController().requestSwimUp();
             player.getBodyController().requestJump();
             return new ReflexDecision(true, "Surfacing for air");
@@ -102,11 +102,11 @@ public final class SurvivalReflexEngine {
         // 3. Immediate hostile mob defense or low-HP retreat (continuously tracks moving target!)
         LivingEntity imminentThreat = findImminentHostileThreat(player);
         if (imminentThreat != null) {
-            double distSq = player.squaredDistanceTo(imminentThreat);
+            double distSq = player.distanceToSqr(imminentThreat);
             if (player.getHealth() <= 6.0f && distSq < 49.0) {
-                Vec3d away = player.getPos().subtract(imminentThreat.getPos());
+                Vec3 away = player.position().subtract(imminentThreat.position());
                 double len = Math.max(0.01, Math.sqrt(away.x * away.x + away.z * away.z));
-                Vec3d retreatTarget = player.getPos().add((away.x / len) * 6.0, 0, (away.z / len) * 6.0);
+                Vec3 retreatTarget = player.position().add((away.x / len) * 6.0, 0, (away.z / len) * 6.0);
                 player.getBodyController().steerToward(retreatTarget, true);
                 if (player.getBodyController().hasEdibleFood() && !player.getBodyController().isEating()) {
                     player.getBodyController().startEatingBestFood();
@@ -121,15 +121,15 @@ public final class SurvivalReflexEngine {
                     player.getBodyController().attackEntity(imminentThreat);
                 }
                 if (distSq > 5.0) {
-                    player.getBodyController().steerToward(imminentThreat.getPos(), distSq > 16.0);
+                    player.getBodyController().steerToward(imminentThreat.position(), distSq > 16.0);
                 }
                 return new ReflexDecision(true, "Fighting " + imminentThreat.getName().getString());
             }
         }
 
         // 4. Reflex eating when hungry or healing from injury
-        boolean needsFood = player.getHungerManager().getFoodLevel() <= 12
-                || (player.getHealth() < player.getMaxHealth() * 0.7f && player.getHungerManager().getFoodLevel() < 18);
+        boolean needsFood = player.getFoodData().getFoodLevel() <= 12
+                || (player.getHealth() < player.getMaxHealth() * 0.7f && player.getFoodData().getFoodLevel() < 18);
         if (needsFood && player.getBodyController().hasEdibleFood()) {
             if (player.getBodyController().startEatingBestFood()) {
                 return new ReflexDecision(true, "Reflexively eating food");
@@ -142,19 +142,19 @@ public final class SurvivalReflexEngine {
     private LivingEntity findImminentHostileThreat(SynapseServerPlayer player) {
         if (recentHostileAttacker != null && recentHostileAttacker.isAlive()
                 && !recentHostileAttacker.isRemoved()
-                && recentHostileAttacker.getWorld() == player.getServerWorld()
-                && player.squaredDistanceTo(recentHostileAttacker) <= 36.0) {
+                && recentHostileAttacker.level() == player.serverLevel()
+                && player.distanceToSqr(recentHostileAttacker) <= 36.0) {
             return recentHostileAttacker;
         }
 
-        Box dangerBox = player.getBoundingBox().expand(4.5, 2.5, 4.5);
-        List<HostileEntity> hostiles = player.getServerWorld().getEntitiesByClass(
-                HostileEntity.class, dangerBox, h -> h.isAlive() && !h.isRemoved()
+        AABB dangerBox = player.getBoundingBox().inflate(4.5, 2.5, 4.5);
+        List<Monster> hostiles = player.serverLevel().getEntitiesOfClass(
+                Monster.class, dangerBox, h -> h.isAlive() && !h.isRemoved()
         );
-        HostileEntity closest = null;
+        Monster closest = null;
         double closestDist = Double.MAX_VALUE;
-        for (HostileEntity h : hostiles) {
-            double d = player.squaredDistanceTo(h);
+        for (Monster h : hostiles) {
+            double d = player.distanceToSqr(h);
             if (d < closestDist) {
                 closestDist = d;
                 closest = h;
@@ -163,18 +163,18 @@ public final class SurvivalReflexEngine {
         return closest;
     }
 
-    private Vec3d findSafeEscapeDirection(SynapseServerPlayer player) {
-        BlockPos origin = player.getBlockPos();
-        var world = player.getServerWorld();
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            BlockPos cand = origin.offset(dir, 2);
-            if (world.getFluidState(cand).isEmpty()
-                    && world.getBlockState(cand).getCollisionShape(world, cand).isEmpty()
-                    && world.getBlockState(cand.up()).getCollisionShape(world, cand.up()).isEmpty()) {
-                return Vec3d.ofBottomCenter(cand);
+    private Vec3 findSafeEscapeDirection(SynapseServerPlayer player) {
+        BlockPos origin = player.blockPosition();
+        var level = player.serverLevel();
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            BlockPos cand = origin.relative(dir, 2);
+            if (level.getFluidState(cand).isEmpty()
+                    && level.getBlockState(cand).getCollisionShape(level, cand).isEmpty()
+                    && level.getBlockState(cand.above()).getCollisionShape(level, cand.above()).isEmpty()) {
+                return Vec3.atBottomCenterOf(cand);
             }
         }
-        Vec3d look = player.getRotationVec(1.0f);
-        return player.getPos().add(look.x * 3.0, 1.0, look.z * 3.0);
+        Vec3 look = player.getViewVector(1.0f);
+        return player.position().add(look.x * 3.0, 1.0, look.z * 3.0);
     }
 }

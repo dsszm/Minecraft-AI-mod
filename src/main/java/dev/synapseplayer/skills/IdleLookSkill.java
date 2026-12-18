@@ -2,7 +2,7 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * Waits calmly for a short duration while looking naturally toward nearby players.
@@ -32,7 +32,7 @@ public final class IdleLookSkill implements Skill {
         self.getBodyController().clearMovement();
 
         if (ticksElapsed % 15 == 1) {
-            PlayerEntity nearest = self.getServerWorld().getClosestPlayer(self, 10.0);
+            Player nearest = self.serverLevel().getNearestPlayer(self, 10.0);
             if (nearest != null) {
                 self.getBodyController().lookAt(nearest);
             }

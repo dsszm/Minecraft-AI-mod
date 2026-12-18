@@ -1,12 +1,16 @@
 pluginManagement {
     repositories {
+        gradlePluginPortal()
         maven {
-            name = 'Fabric'
-            url = 'https://maven.fabricmc.net/'
+            name = 'MinecraftForge'
+            url = 'https://maven.minecraftforge.net/'
         }
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 
-rootProject.name = 'synapseplayer'
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.7.0'
+}
+
+rootProject.name = 'synapseplayer-forge'

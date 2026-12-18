@@ -2,10 +2,10 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Crafts a requested item using real Minecraft recipes.
@@ -47,13 +47,13 @@ public final class CraftItemSkill implements Skill {
         boolean needsTable = RecipeCraftingService.requiresCraftingTable(self, itemQuery);
 
         if (needsTable) {
-            if (tablePos == null || !self.getServerWorld().getBlockState(tablePos).isOf(Blocks.CRAFTING_TABLE)) {
+            if (tablePos == null || !self.serverLevel().getBlockState(tablePos).is(Blocks.CRAFTING_TABLE)) {
                 tablePos = findNearestCraftingTable(self, 16);
             }
 
             // If no table exists nearby, check if we carry one in inventory and place it!
             if (tablePos == null && self.getBodyController().findInventorySlot(Items.CRAFTING_TABLE) >= 0) {
-                BlockPos spot = self.getBodyController().findNearbyPlaceableSpot(self.getBlockPos());
+                BlockPos spot = self.getBodyController().findNearbyPlaceableSpot(self.blockPosition());
                 if (spot != null && self.getBodyController().placeBlockFromInventory(spot, Items.CRAFTING_TABLE)) {
                     tablePos = spot;
                     agent.getMemory().rememberLandmark("crafting_table", spot.getX(), spot.getY(), spot.getZ());
@@ -65,7 +65,7 @@ public final class CraftItemSkill implements Skill {
                 return SkillStatus.FAILED;
             }
 
-            double distSq = self.getBlockPos().getSquaredDistance(tablePos);
+            double distSq = self.blockPosition().distSqr(tablePos);
             if (distSq > 16.0) {
                 PathNavigator.StepState state = navigator.navigateTo(
                         self, tablePos, 3.0, false, agent.getConfig().maxPathfindNodes);
@@ -84,21 +84,21 @@ public final class CraftItemSkill implements Skill {
     }
 
     private static BlockPos findNearestCraftingTable(SynapseServerPlayer self, int radius) {
-        ServerWorld world = self.getServerWorld();
-        BlockPos origin = self.getBlockPos();
+        ServerLevel level = self.serverLevel();
+        BlockPos origin = self.blockPosition();
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int dy = -4; dy <= 4; dy++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
-                    if (world.getBlockState(cursor).isOf(Blocks.CRAFTING_TABLE)) {
+                    if (level.getBlockState(cursor).is(Blocks.CRAFTING_TABLE)) {
                         double d = dx * dx + dy * dy + dz * dz;
                         if (d < bestDist) {
                             bestDist = d;
-                            best = cursor.toImmutable();
+                            best = cursor.immutable();
                         }
                     }
                 }

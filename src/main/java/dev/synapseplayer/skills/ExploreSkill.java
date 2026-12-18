@@ -2,9 +2,9 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.Heightmap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Locale;
 import java.util.Random;
@@ -86,9 +86,9 @@ public final class ExploreSkill implements Skill {
         int tx = self.getBlockX() + (int) Math.round(Math.cos(angle) * distance);
         int tz = self.getBlockZ() + (int) Math.round(Math.sin(angle) * distance);
 
-        ServerWorld world = self.getServerWorld();
-        int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, tx, tz);
-        if (surfaceY <= world.getBottomY() + 1) {
+        ServerLevel level = self.serverLevel();
+        int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
+        if (surfaceY <= level.getMinBuildHeight() + 1) {
             surfaceY = self.getBlockY();
         }
         return new BlockPos(tx, surfaceY, tz);

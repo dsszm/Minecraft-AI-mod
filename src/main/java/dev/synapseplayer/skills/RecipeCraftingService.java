@@ -1,23 +1,23 @@
 package dev.synapseplayer.skills;
 
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.recipe.CraftingRecipe;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeType;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Queries Minecraft's live {@link net.minecraft.recipe.RecipeManager} to craft items accurately
+ * Queries Minecraft's live {@link net.minecraft.world.item.crafting.RecipeManager} to craft items accurately
  * using genuine inventory ingredients and 2x2 vs 3x3 crafting table rules.
  */
 public final class RecipeCraftingService {
@@ -29,7 +29,7 @@ public final class RecipeCraftingService {
     }
 
     /**
-     * Attempts to craft {@code targetItemQuery} up to {@code requestedBatches} times (or until total output >= requestedCount).
+     * Attempts to craft {@code targetItemQuery} up to {@code requestedCount} total items.
      */
     public static CraftOutcome tryCraft(
             SynapseServerPlayer player,
@@ -42,14 +42,14 @@ public final class RecipeCraftingService {
         }
 
         String normalized = normalizeId(targetItemQuery);
-        DynamicRegistryManager registryManager = player.getServerWorld().getRegistryManager();
-        List<CraftingRecipe> allRecipes = player.getServer().getRecipeManager().listAllOfType(RecipeType.CRAFTING);
+        RegistryAccess registryAccess = player.serverLevel().registryAccess();
+        List<CraftingRecipe> allRecipes = player.getServer().getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING);
 
         List<CraftingRecipe> matchingRecipes = new ArrayList<>();
         for (CraftingRecipe recipe : allRecipes) {
-            ItemStack output = recipe.getOutput(registryManager);
+            ItemStack output = recipe.getResultItem(registryAccess);
             if (output.isEmpty()) continue;
-            String outPath = Registries.ITEM.getId(output.getItem()).getPath();
+            String outPath = BuiltInRegistries.ITEM.getKey(output.getItem()).getPath();
             if (matchesQuery(outPath, normalized)) {
                 matchingRecipes.add(recipe);
             }
@@ -65,15 +65,15 @@ public final class RecipeCraftingService {
         CraftingRecipe firstMissingRecipe = null;
 
         for (CraftingRecipe recipe : matchingRecipes) {
-            boolean fitsInHand = recipe.fits(2, 2);
+            boolean fitsInHand = recipe.canCraftInDimensions(2, 2);
             if (!fitsInHand && !hasNearbyCraftingTable) {
                 anyNeededTable = true;
                 continue;
             }
             if (canAffordRecipe(player.getInventory(), recipe)) {
-                int produced = executeRecipeCrafts(player, recipe, registryManager, Math.max(1, requestedCount));
+                int produced = executeRecipeCrafts(player, recipe, registryAccess, Math.max(1, requestedCount));
                 if (produced > 0) {
-                    String outName = Registries.ITEM.getId(recipe.getOutput(registryManager).getItem()).getPath();
+                    String outName = BuiltInRegistries.ITEM.getKey(recipe.getResultItem(registryAccess).getItem()).getPath();
                     return new CraftOutcome(true, false, produced,
                             "Crafted " + produced + "x " + outName + ".");
                 }
@@ -98,15 +98,15 @@ public final class RecipeCraftingService {
     /** Checks if any recipe matching {@code targetItemQuery} requires a 3x3 crafting table. */
     public static boolean requiresCraftingTable(SynapseServerPlayer player, String targetItemQuery) {
         String normalized = normalizeId(targetItemQuery);
-        DynamicRegistryManager registryManager = player.getServerWorld().getRegistryManager();
+        RegistryAccess registryAccess = player.serverLevel().registryAccess();
         boolean foundAny = false;
-        for (CraftingRecipe recipe : player.getServer().getRecipeManager().listAllOfType(RecipeType.CRAFTING)) {
-            ItemStack output = recipe.getOutput(registryManager);
+        for (CraftingRecipe recipe : player.getServer().getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            ItemStack output = recipe.getResultItem(registryAccess);
             if (output.isEmpty()) continue;
-            String outPath = Registries.ITEM.getId(output.getItem()).getPath();
+            String outPath = BuiltInRegistries.ITEM.getKey(output.getItem()).getPath();
             if (matchesQuery(outPath, normalized)) {
                 foundAny = true;
-                if (recipe.fits(2, 2)) {
+                if (recipe.canCraftInDimensions(2, 2)) {
                     return false;
                 }
             }
@@ -114,16 +114,16 @@ public final class RecipeCraftingService {
         return foundAny;
     }
 
-    private static boolean canAffordRecipe(PlayerInventory inv, CraftingRecipe recipe) {
-        int[] virtualCounts = new int[inv.main.size()];
-        for (int i = 0; i < inv.main.size(); i++) {
-            virtualCounts[i] = inv.main.get(i).getCount();
+    private static boolean canAffordRecipe(Inventory inv, CraftingRecipe recipe) {
+        int[] virtualCounts = new int[inv.items.size()];
+        for (int i = 0; i < inv.items.size(); i++) {
+            virtualCounts[i] = inv.items.get(i).getCount();
         }
         for (Ingredient ingredient : recipe.getIngredients()) {
             if (ingredient.isEmpty()) continue;
             boolean matched = false;
-            for (int i = 0; i < inv.main.size(); i++) {
-                if (virtualCounts[i] > 0 && ingredient.test(inv.main.get(i))) {
+            for (int i = 0; i < inv.items.size(); i++) {
+                if (virtualCounts[i] > 0 && ingredient.test(inv.items.get(i))) {
                     virtualCounts[i]--;
                     matched = true;
                     break;
@@ -139,10 +139,10 @@ public final class RecipeCraftingService {
     private static int executeRecipeCrafts(
             SynapseServerPlayer player,
             CraftingRecipe recipe,
-            DynamicRegistryManager registryManager,
+            RegistryAccess registryAccess,
             int desiredItemCount
     ) {
-        PlayerInventory inv = player.getInventory();
+        Inventory inv = player.getInventory();
         int totalProduced = 0;
         int safetyMaxBatches = 32;
 
@@ -153,19 +153,19 @@ public final class RecipeCraftingService {
             // Consume real ingredients
             for (Ingredient ingredient : recipe.getIngredients()) {
                 if (ingredient.isEmpty()) continue;
-                for (int i = 0; i < inv.main.size(); i++) {
-                    ItemStack stack = inv.main.get(i);
+                for (int i = 0; i < inv.items.size(); i++) {
+                    ItemStack stack = inv.items.get(i);
                     if (!stack.isEmpty() && ingredient.test(stack)) {
-                        stack.decrement(1);
+                        stack.shrink(1);
                         break;
                     }
                 }
             }
 
-            ItemStack result = recipe.getOutput(registryManager).copy();
+            ItemStack result = recipe.getResultItem(registryAccess).copy();
             totalProduced += result.getCount();
-            if (!inv.insertStack(result) && !result.isEmpty()) {
-                player.dropItem(result, false);
+            if (!inv.add(result) && !result.isEmpty()) {
+                player.drop(result, false);
             }
         }
         return totalProduced;
@@ -176,10 +176,10 @@ public final class RecipeCraftingService {
         int shown = 0;
         for (Ingredient ing : recipe.getIngredients()) {
             if (ing.isEmpty()) continue;
-            ItemStack[] stacks = ing.getMatchingStacks();
+            ItemStack[] stacks = ing.getItems();
             if (stacks.length > 0) {
                 if (shown > 0) sb.append(", ");
-                sb.append(Registries.ITEM.getId(stacks[0].getItem()).getPath());
+                sb.append(BuiltInRegistries.ITEM.getKey(stacks[0].getItem()).getPath());
                 shown++;
                 if (shown >= 6) {
                     sb.append(", ...");
@@ -209,11 +209,11 @@ public final class RecipeCraftingService {
             return Items.AIR;
         }
         String clean = normalizeId(rawId);
-        Identifier id = clean.contains(":") ? Identifier.tryParse(clean) : new Identifier("minecraft", clean);
+        ResourceLocation id = clean.contains(":") ? ResourceLocation.tryParse(clean) : ResourceLocation.tryBuild("minecraft", clean);
         if (id == null) {
             return Items.AIR;
         }
-        return Registries.ITEM.get(id);
+        return BuiltInRegistries.ITEM.get(id);
     }
 
     public static String normalizeId(String raw) {

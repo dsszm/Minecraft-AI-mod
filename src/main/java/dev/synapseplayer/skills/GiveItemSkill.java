@@ -2,11 +2,11 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Walks up to a player and drops requested items right in front of them for co-op sharing.
@@ -54,18 +54,18 @@ public final class GiveItemSkill implements Skill {
             return SkillStatus.FAILED;
         }
 
-        ServerPlayerEntity recipient = findRecipient(self);
+        ServerPlayer recipient = findRecipient(self);
         if (recipient == null) {
             outcome = "Recipient player '" + recipientName + "' not found nearby.";
             return SkillStatus.FAILED;
         }
 
-        double distSq = self.squaredDistanceTo(recipient);
+        double distSq = self.distanceToSqr(recipient);
         if (distSq > 9.0) {
             PathNavigator.StepState state = navigator.navigateTo(
-                    self, recipient.getBlockPos(), 2.5, distSq > 49.0, agent.getConfig().maxPathfindNodes);
+                    self, recipient.blockPosition(), 2.5, distSq > 49.0, agent.getConfig().maxPathfindNodes);
             if (state == PathNavigator.StepState.STUCK) {
-                outcome = "Could not reach " + recipient.getEntityName() + " to drop items.";
+                outcome = "Could not reach " + recipient.getScoreboardName() + " to drop items.";
                 return SkillStatus.FAILED;
             }
             return SkillStatus.RUNNING;
@@ -73,20 +73,20 @@ public final class GiveItemSkill implements Skill {
 
         self.getBodyController().lookAt(recipient);
         int dropped = dropFromInventory(self, targetItem, count);
-        outcome = "Gave " + dropped + "x " + itemQuery + " to " + recipient.getEntityName() + ".";
+        outcome = "Gave " + dropped + "x " + itemQuery + " to " + recipient.getScoreboardName() + ".";
         return dropped > 0 ? SkillStatus.SUCCEEDED : SkillStatus.FAILED;
     }
 
-    private ServerPlayerEntity findRecipient(SynapseServerPlayer self) {
-        ServerPlayerEntity nearestHuman = null;
+    private ServerPlayer findRecipient(SynapseServerPlayer self) {
+        ServerPlayer nearestHuman = null;
         double bestDist = Double.MAX_VALUE;
-        for (ServerPlayerEntity p : self.getServerWorld().getPlayers()) {
+        for (ServerPlayer p : self.serverLevel().players()) {
             if (p == self || p.isSpectator()) continue;
-            if (!recipientName.isEmpty() && p.getEntityName().equalsIgnoreCase(recipientName)) {
+            if (!recipientName.isEmpty() && p.getScoreboardName().equalsIgnoreCase(recipientName)) {
                 return p;
             }
             if (!(p instanceof SynapseServerPlayer)) {
-                double d = self.squaredDistanceTo(p);
+                double d = self.distanceToSqr(p);
                 if (d < bestDist) {
                     bestDist = d;
                     nearestHuman = p;
@@ -97,16 +97,16 @@ public final class GiveItemSkill implements Skill {
     }
 
     private static int dropFromInventory(SynapseServerPlayer self, Item item, int maxToDrop) {
-        PlayerInventory inv = self.getInventory();
+        Inventory inv = self.getInventory();
         int remaining = maxToDrop;
         int droppedTotal = 0;
 
-        for (int i = 0; i < inv.main.size() && remaining > 0; i++) {
-            ItemStack stack = inv.main.get(i);
-            if (!stack.isEmpty() && stack.isOf(item)) {
+        for (int i = 0; i < inv.items.size() && remaining > 0; i++) {
+            ItemStack stack = inv.items.get(i);
+            if (!stack.isEmpty() && stack.is(item)) {
                 int take = Math.min(remaining, stack.getCount());
                 ItemStack dropStack = stack.split(take);
-                self.dropItem(dropStack, false, true);
+                self.drop(dropStack, false, true);
                 remaining -= take;
                 droppedTotal += take;
             }

@@ -1,22 +1,21 @@
 package dev.synapseplayer.perception;
 
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -41,30 +40,30 @@ public final class WorldPerceptionScanner {
             String activeSkillDesc,
             String lastOutcome
     ) {
-        ServerWorld world = player.getServerWorld();
-        BlockPos origin = player.getBlockPos();
+        ServerLevel level = player.serverLevel();
+        BlockPos origin = player.blockPosition();
 
-        long timeOfDay = world.getTimeOfDay() % 24000L;
+        long timeOfDay = level.getDayTime() % 24000L;
         boolean isNight = timeOfDay >= 12500L && timeOfDay <= 23500L;
-        String weather = world.isThundering() ? "thunder" : (world.isRaining() ? "rain" : "clear");
-        String dimension = world.getRegistryKey().getValue().getPath();
-        String biome = world.getBiome(origin).getKey()
-                .map(k -> k.getValue().getPath())
+        String weather = level.isThundering() ? "thunder" : (level.isRaining() ? "rain" : "clear");
+        String dimension = level.dimension().location().getPath();
+        String biome = level.getBiome(origin).unwrapKey()
+                .map(k -> k.location().getPath())
                 .orElse("unknown");
 
         // Summarize inventory counts cleanly
         Map<String, Integer> invCounts = new LinkedHashMap<>();
         var inv = player.getInventory();
-        for (int i = 0; i < inv.main.size(); i++) {
-            ItemStack stack = inv.main.get(i);
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack stack = inv.items.get(i);
             if (!stack.isEmpty()) {
-                String id = Registries.ITEM.getId(stack.getItem()).getPath();
+                String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
                 invCounts.merge(id, stack.getCount(), Integer::sum);
             }
         }
-        String mainHand = inv.getMainHandStack().isEmpty()
+        String mainHand = inv.getSelected().isEmpty()
                 ? "empty"
-                : Registries.ITEM.getId(inv.getMainHandStack().getItem()).getPath();
+                : BuiltInRegistries.ITEM.getKey(inv.getSelected().getItem()).getPath();
 
         // Scan nearby entities
         List<SensorySnapshot.EntitySighting> players = new ArrayList<>();
@@ -72,28 +71,28 @@ public final class WorldPerceptionScanner {
         List<SensorySnapshot.EntitySighting> passives = new ArrayList<>();
         List<SensorySnapshot.EntitySighting> drops = new ArrayList<>();
 
-        Box scanBox = player.getBoundingBox().expand(entityRadius, 12, entityRadius);
-        List<Entity> nearby = world.getOtherEntities(player, scanBox, e -> !e.isRemoved() && !e.isSpectator());
+        AABB scanBox = player.getBoundingBox().inflate(entityRadius, 12, entityRadius);
+        List<Entity> nearby = level.getEntities(player, scanBox, e -> !e.isRemoved() && !e.isSpectator());
         for (Entity entity : nearby) {
-            double dist = Math.sqrt(player.squaredDistanceTo(entity));
+            double dist = Math.sqrt(player.distanceToSqr(entity));
             String dir = cardinalDirection(player.getX(), player.getZ(), entity.getX(), entity.getZ());
             int ex = entity.getBlockX();
             int ey = entity.getBlockY();
             int ez = entity.getBlockZ();
 
-            if (entity instanceof PlayerEntity otherPlayer) {
+            if (entity instanceof Player otherPlayer) {
                 players.add(new SensorySnapshot.EntitySighting(
-                        otherPlayer.getEntityName(), "player", dist, dir, ex, ey, ez, otherPlayer.getHealth()));
-            } else if (entity instanceof HostileEntity hostile) {
-                String typeId = Registries.ENTITY_TYPE.getId(hostile.getType()).getPath();
+                        otherPlayer.getScoreboardName(), "player", dist, dir, ex, ey, ez, otherPlayer.getHealth()));
+            } else if (entity instanceof Monster hostile) {
+                String typeId = BuiltInRegistries.ENTITY_TYPE.getKey(hostile.getType()).getPath();
                 hostiles.add(new SensorySnapshot.EntitySighting(
                         hostile.getName().getString(), typeId, dist, dir, ex, ey, ez, hostile.getHealth()));
-            } else if (entity instanceof AnimalEntity animal) {
-                String typeId = Registries.ENTITY_TYPE.getId(animal.getType()).getPath();
+            } else if (entity instanceof Animal animal) {
+                String typeId = BuiltInRegistries.ENTITY_TYPE.getKey(animal.getType()).getPath();
                 passives.add(new SensorySnapshot.EntitySighting(
                         animal.getName().getString(), typeId, dist, dir, ex, ey, ez, animal.getHealth()));
-            } else if (entity instanceof ItemEntity drop && !drop.getStack().isEmpty()) {
-                String itemId = Registries.ITEM.getId(drop.getStack().getItem()).getPath() + "x" + drop.getStack().getCount();
+            } else if (entity instanceof ItemEntity drop && !drop.getItem().isEmpty()) {
+                String itemId = BuiltInRegistries.ITEM.getKey(drop.getItem().getItem()).getPath() + "x" + drop.getItem().getCount();
                 drops.add(new SensorySnapshot.EntitySighting(itemId, "item", dist, dir, ex, ey, ez, 0));
             }
         }
@@ -104,10 +103,10 @@ public final class WorldPerceptionScanner {
         passives.sort(byDistance);
         drops.sort(byDistance);
 
-        Map<String, String> poiMap = scanPointsOfInterest(world, origin, blockRadius);
+        Map<String, String> poiMap = scanPointsOfInterest(level, origin, blockRadius);
 
         return new SensorySnapshot(
-                player.getEntityName(),
+                player.getScoreboardName(),
                 modeId,
                 dimension,
                 biome,
@@ -119,10 +118,10 @@ public final class WorldPerceptionScanner {
                 origin.getZ(),
                 player.getHealth(),
                 player.getMaxHealth(),
-                player.getHungerManager().getFoodLevel(),
-                player.getHungerManager().getSaturationLevel(),
+                player.getFoodData().getFoodLevel(),
+                player.getFoodData().getSaturationLevel(),
                 player.isOnFire(),
-                player.isTouchingWater(),
+                player.isInWater(),
                 mainHand,
                 invCounts,
                 players,
@@ -135,22 +134,22 @@ public final class WorldPerceptionScanner {
         );
     }
 
-    private static Map<String, String> scanPointsOfInterest(ServerWorld world, BlockPos origin, int radius) {
+    private static Map<String, String> scanPointsOfInterest(ServerLevel level, BlockPos origin, int radius) {
         Map<String, BlockPos> closestPos = new LinkedHashMap<>();
         Map<String, Double> closestDistSq = new LinkedHashMap<>();
         Map<String, Integer> counts = new LinkedHashMap<>();
 
         int verticalRadius = Math.min(8, radius);
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int dy = -verticalRadius; dy <= verticalRadius; dy++) {
             int y = origin.getY() + dy;
-            if (y < world.getBottomY() || y >= world.getTopY()) continue;
+            if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) continue;
 
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
-                    BlockState state = world.getBlockState(cursor);
+                    BlockState state = level.getBlockState(cursor);
                     if (state.isAir()) continue;
 
                     String category = classifyNotableBlock(state);
@@ -161,7 +160,7 @@ public final class WorldPerceptionScanner {
                     Double prev = closestDistSq.get(category);
                     if (prev == null || distSq < prev) {
                         closestDistSq.put(category, distSq);
-                        closestPos.put(category, cursor.toImmutable());
+                        closestPos.put(category, cursor.immutable());
                     }
                 }
             }
@@ -181,18 +180,18 @@ public final class WorldPerceptionScanner {
 
     private static String classifyNotableBlock(BlockState state) {
         Block block = state.getBlock();
-        if (state.isIn(BlockTags.LOGS)) {
-            return Registries.BLOCK.getId(block).getPath();
+        if (state.is(BlockTags.LOGS)) {
+            return BuiltInRegistries.BLOCK.getKey(block).getPath();
         }
         if (block == Blocks.CRAFTING_TABLE) return "crafting_table";
         if (block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE) return "furnace";
         if (block == Blocks.CHEST || block == Blocks.BARREL) return "chest";
-        if (state.isIn(BlockTags.BEDS)) return "bed";
+        if (state.is(BlockTags.BEDS)) return "bed";
         if (block == Blocks.WATER) return "water";
         if (block == Blocks.LAVA) return "LAVA_DANGER";
         if (block == Blocks.TORCH || block == Blocks.WALL_TORCH) return "torch";
 
-        Identifier id = Registries.BLOCK.getId(block);
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
         String path = id.getPath();
         if (path.endsWith("_ore") || path.equals("ancient_debris")) {
             return path;

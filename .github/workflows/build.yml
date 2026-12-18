@@ -1,10 +1,10 @@
-name: Build & Test
+name: Build & Test (Forge 1.20.1)
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'forge-*' ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, 'forge-*' ]
   workflow_dispatch:
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
       - name: Upload built mod JARs
         uses: actions/upload-artifact@v4
         with:
-          name: synapseplayer-jars
+          name: synapseplayer-forge-jars
           path: build/libs/*.jar
 
       - name: Upload JUnit test report on failure

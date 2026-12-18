@@ -2,14 +2,14 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
 
@@ -52,13 +52,13 @@ public final class GatherBlockSkill implements Skill {
         }
 
         SynapseServerPlayer self = agent.getPlayer();
-        ServerWorld world = self.getServerWorld();
+        ServerLevel level = self.serverLevel();
 
         // Brief pause after breaking a block to step closer & collect dropped items
         if (pickupWaitTicks > 0) {
             pickupWaitTicks--;
             if (currentTarget != null) {
-                self.getBodyController().steerToward(Vec3d.ofBottomCenter(currentTarget), false);
+                self.getBodyController().steerToward(Vec3.atBottomCenterOf(currentTarget), false);
             }
             if (pickupWaitTicks == 0) {
                 currentTarget = null;
@@ -70,7 +70,7 @@ public final class GatherBlockSkill implements Skill {
             return SkillStatus.RUNNING;
         }
 
-        if (currentTarget == null || !matchesBlock(world.getBlockState(currentTarget), agent.getConfig().allowDestructiveActions)) {
+        if (currentTarget == null || !matchesBlock(level.getBlockState(currentTarget), agent.getConfig().allowDestructiveActions)) {
             self.getBodyController().resetMining();
             currentTarget = findNearestMatchingBlock(self, agent.getConfig().perceptionBlockRadius + 4,
                     agent.getConfig().allowDestructiveActions);
@@ -85,7 +85,7 @@ public final class GatherBlockSkill implements Skill {
             }
         }
 
-        double distSq = self.getEyePos().squaredDistanceTo(Vec3d.ofCenter(currentTarget));
+        double distSq = self.getEyePosition().distanceToSqr(Vec3.atCenterOf(currentTarget));
         if (distSq <= 18.0) { // ~4.2 blocks reach
             self.getBodyController().clearMovement();
             boolean broken = self.getBodyController().mineBlockTick(currentTarget);
@@ -113,20 +113,20 @@ public final class GatherBlockSkill implements Skill {
     }
 
     private BlockPos findNearestMatchingBlock(SynapseServerPlayer self, int radius, boolean allowDestructive) {
-        ServerWorld world = self.getServerWorld();
-        BlockPos origin = self.getBlockPos();
+        ServerLevel level = self.serverLevel();
+        BlockPos origin = self.blockPosition();
         BlockPos best = null;
         double bestScore = Double.MAX_VALUE;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         int vRadius = Math.min(8, radius);
         for (int dy = -vRadius; dy <= vRadius; dy++) {
             int y = origin.getY() + dy;
-            if (y < world.getBottomY() || y >= world.getTopY()) continue;
+            if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) continue;
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     cursor.set(origin.getX() + dx, y, origin.getZ() + dz);
-                    BlockState state = world.getBlockState(cursor);
+                    BlockState state = level.getBlockState(cursor);
                     if (state.isAir()) continue;
                     if (!matchesBlock(state, allowDestructive)) continue;
 
@@ -134,7 +134,7 @@ public final class GatherBlockSkill implements Skill {
                     double distSq = dx * dx + (dy * dy * 1.8) + dz * dz;
                     if (distSq < bestScore) {
                         bestScore = distSq;
-                        best = cursor.toImmutable();
+                        best = cursor.immutable();
                     }
                 }
             }
@@ -148,13 +148,13 @@ public final class GatherBlockSkill implements Skill {
         if (!allowDestructive && isProtectedPlayerBlock(state)) {
             return false;
         }
-        String path = Registries.BLOCK.getId(block).getPath().toLowerCase(Locale.ROOT);
+        String path = BuiltInRegistries.BLOCK.getKey(block).getPath().toLowerCase(Locale.ROOT);
         if (path.equals(blockQuery)) {
             return true;
         }
         return switch (blockQuery) {
-            case "log", "wood", "tree" -> state.isIn(BlockTags.LOGS);
-            case "planks" -> state.isIn(BlockTags.PLANKS);
+            case "log", "wood", "tree" -> state.is(BlockTags.LOGS);
+            case "planks" -> state.is(BlockTags.PLANKS);
             case "ore" -> path.endsWith("_ore");
             case "coal", "coal_ore" -> path.equals("coal_ore") || path.equals("deepslate_coal_ore");
             case "iron", "iron_ore" -> path.equals("iron_ore") || path.equals("deepslate_iron_ore");
@@ -180,8 +180,8 @@ public final class GatherBlockSkill implements Skill {
                 || b == Blocks.SPAWNER
                 || b == Blocks.BEACON
                 || b == Blocks.ENCHANTING_TABLE
-                || state.isIn(BlockTags.BEDS)
-                || state.isIn(BlockTags.SHULKER_BOXES);
+                || state.is(BlockTags.BEDS)
+                || state.is(BlockTags.SHULKER_BOXES);
     }
 
     @Override

@@ -2,12 +2,12 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 import java.util.Locale;
@@ -48,7 +48,7 @@ public final class AttackEntitySkill implements Skill {
 
         SynapseServerPlayer self = agent.getPlayer();
         if (lockedTarget == null || !lockedTarget.isAlive() || lockedTarget.isRemoved()
-                || lockedTarget.getWorld() != self.getServerWorld()) {
+                || lockedTarget.level() != self.serverLevel()) {
             if (lockedTarget != null && !lockedTarget.isAlive()) {
                 outcome = "Defeated " + lockedTarget.getName().getString() + ".";
                 return SkillStatus.SUCCEEDED;
@@ -60,12 +60,12 @@ public final class AttackEntitySkill implements Skill {
             }
         }
 
-        double distSq = self.squaredDistanceTo(lockedTarget);
+        double distSq = self.distanceToSqr(lockedTarget);
         if (distSq <= 11.5) {
             self.getBodyController().attackEntity(lockedTarget);
             // Keep facing & gentle spacing
             if (distSq > 5.0) {
-                self.getBodyController().steerToward(lockedTarget.getPos(), false);
+                self.getBodyController().steerToward(lockedTarget.position(), false);
             } else {
                 self.getBodyController().clearMovement();
             }
@@ -78,7 +78,7 @@ public final class AttackEntitySkill implements Skill {
 
         PathNavigator.StepState step = navigator.navigateTo(
                 self,
-                lockedTarget.getBlockPos(),
+                lockedTarget.blockPosition(),
                 2.6,
                 true,
                 agent.getConfig().maxPathfindNodes
@@ -91,8 +91,8 @@ public final class AttackEntitySkill implements Skill {
     }
 
     private LivingEntity findTarget(SynapseServerPlayer self) {
-        Box box = self.getBoundingBox().expand(24, 10, 24);
-        List<Entity> candidates = self.getServerWorld().getOtherEntities(
+        AABB box = self.getBoundingBox().inflate(24, 10, 24);
+        List<Entity> candidates = self.serverLevel().getEntities(
                 self, box, e -> e instanceof LivingEntity le && le.isAlive() && !le.isSpectator()
         );
 
@@ -101,13 +101,13 @@ public final class AttackEntitySkill implements Skill {
         for (Entity e : candidates) {
             LivingEntity le = (LivingEntity) e;
             // Never attack human players unless explicitly named (and protect fellow AI players by default)
-            if (le instanceof PlayerEntity && !le.getEntityName().equalsIgnoreCase(targetQuery)) {
+            if (le instanceof Player && !le.getScoreboardName().equalsIgnoreCase(targetQuery)) {
                 continue;
             }
             if (!matchesTarget(le)) {
                 continue;
             }
-            double d = self.squaredDistanceTo(le);
+            double d = self.distanceToSqr(le);
             if (d < bestDistSq) {
                 bestDistSq = d;
                 best = le;
@@ -118,12 +118,12 @@ public final class AttackEntitySkill implements Skill {
 
     private boolean matchesTarget(LivingEntity entity) {
         if (targetQuery.equals("nearest_hostile") || targetQuery.equals("hostile") || targetQuery.equals("monster")) {
-            return entity instanceof HostileEntity;
+            return entity instanceof Monster;
         }
-        String typePath = Registries.ENTITY_TYPE.getId(entity.getType()).getPath().toLowerCase(Locale.ROOT);
+        String typePath = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath().toLowerCase(Locale.ROOT);
         return typePath.equals(targetQuery)
                 || typePath.contains(targetQuery)
-                || entity.getEntityName().equalsIgnoreCase(targetQuery);
+                || entity.getScoreboardName().equalsIgnoreCase(targetQuery);
     }
 
     @Override

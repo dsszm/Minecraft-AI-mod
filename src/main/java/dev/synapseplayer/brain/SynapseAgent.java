@@ -8,8 +8,8 @@ import dev.synapseplayer.perception.WorldPerceptionScanner;
 import dev.synapseplayer.skills.Skill;
 import dev.synapseplayer.skills.SkillFactory;
 import dev.synapseplayer.skills.SkillStatus;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -165,9 +165,9 @@ public final class SynapseAgent {
         memory.recordEvent(String.format("Took %.1f damage from %s (hp=%.1f)", amount, attackerName, player.getHealth()));
 
         // If a human teammate hit the AI, gently notify the LLM so she reacts naturally in chat
-        if (attacker instanceof PlayerEntity human && humanHitWakeCooldown == 0) {
+        if (attacker instanceof Player human && humanHitWakeCooldown == 0) {
             humanHitWakeCooldown = 80; // at most once every 4 seconds
-            pendingMessages.add("[SYSTEM] Teammate " + human.getEntityName()
+            pendingMessages.add("[SYSTEM] Teammate " + human.getScoreboardName()
                     + " just lightly hit you! React playfully or ask why in chat; do NOT attack them.");
             requestImmediateThink("teammate_hit");
         }
@@ -203,7 +203,7 @@ public final class SynapseAgent {
      * Server-thread tick entry point (invoked inside SynapseServerPlayer.tick right before physics step).
      */
     public void tick() {
-        if (player.isRemoved() || player.isDead()) {
+        if (player.isRemoved() || player.isDeadOrDying()) {
             return;
         }
 
@@ -220,7 +220,7 @@ public final class SynapseAgent {
             thinkingWatchdogTicks++;
             int maxWaitTicks = (getConfig().requestTimeoutSeconds + 15) * 20;
             if (thinkingWatchdogTicks > maxWaitTicks) {
-                LOGGER.warn("[{}] LLM request watchdog reset after {} ticks", player.getEntityName(), thinkingWatchdogTicks);
+                LOGGER.warn("[{}] LLM request watchdog reset after {} ticks", player.getScoreboardName(), thinkingWatchdogTicks);
                 thinkingInFlight.set(false);
                 thinkingWatchdogTicks = 0;
                 lastError = "请求超时，已自动重置状态";
@@ -308,7 +308,7 @@ public final class SynapseAgent {
             urgentWake = false;
             ticksSinceLastThink = 0;
 
-            String systemPrompt = PromptBuilder.buildSystemPrompt(player.getEntityName(), persona, mode, cfg);
+            String systemPrompt = PromptBuilder.buildSystemPrompt(player.getScoreboardName(), persona, mode, cfg);
             String userPrompt = PromptBuilder.buildUserPrompt(snapshot, memory, messagesBatch, trigger);
 
             llmClient.requestDecision(cfg, systemPrompt, userPrompt)
@@ -321,7 +321,7 @@ public final class SynapseAgent {
                         thinkingInFlight.set(false);
                     });
         } catch (Throwable t) {
-            LOGGER.error("[{}] Failed to launch LLM deliberation", player.getEntityName(), t);
+            LOGGER.error("[{}] Failed to launch LLM deliberation", player.getScoreboardName(), t);
             thinkingInFlight.set(false);
             completedDecision.set(LlmResult.failure("启动思考失败: " + t.getMessage(), 0));
         }
@@ -333,7 +333,7 @@ public final class SynapseAgent {
             lastError = result.errorMessage();
             errorBackoffTicks = Math.min(600, 80 * (1 << Math.min(3, consecutiveErrors - 1)));
             LOGGER.warn("[{}] LLM error ({}x, backoff={}t): {}",
-                    player.getEntityName(), consecutiveErrors, errorBackoffTicks, lastError);
+                    player.getScoreboardName(), consecutiveErrors, errorBackoffTicks, lastError);
             if (!announcedApiErrorOnce) {
                 announcedApiErrorOnce = true;
                 player.sayInChat("⚠ AI调用失败: " + trimForChat(lastError) + " (按 K 打开面板检查配置)");
@@ -357,7 +357,7 @@ public final class SynapseAgent {
         }
 
         LOGGER.info("[{}] ({}ms) action={} args={} thought={}",
-                player.getEntityName(), result.latencyMs(), directive.action(), directive.args(), directive.thought());
+                player.getScoreboardName(), result.latencyMs(), directive.action(), directive.args(), directive.thought());
 
         if (activeSkill != null) {
             activeSkill.onCancel(this);

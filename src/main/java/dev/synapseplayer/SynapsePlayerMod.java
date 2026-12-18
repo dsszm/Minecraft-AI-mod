@@ -1,62 +1,82 @@
 package dev.synapseplayer;
 
 import dev.synapseplayer.brain.OpenAiCompatibleClient;
+import dev.synapseplayer.client.SynapsePlayerClient;
 import dev.synapseplayer.command.SynapseCommands;
 import dev.synapseplayer.config.ConfigManager;
 import dev.synapseplayer.core.AiPlayerRegistry;
 import dev.synapseplayer.network.SynapsePackets;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
-import net.fabricmc.loader.api.FabricLoader;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.ServerChatEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLPaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 
 /**
- * Main Fabric mod entrypoint for SynapsePlayer (灵犀玩家).
+ * Main Forge mod entrypoint for SynapsePlayer (灵犀玩家) on Minecraft 1.20.1.
  */
-public final class SynapsePlayerMod implements ModInitializer {
+@Mod(SynapsePlayerMod.MOD_ID)
+public final class SynapsePlayerMod {
     public static final String MOD_ID = "synapseplayer";
     public static final Logger LOGGER = LoggerFactory.getLogger("SynapsePlayer");
 
-    private ConfigManager configManager;
-    private OpenAiCompatibleClient llmClient;
-    private AiPlayerRegistry registry;
+    private final ConfigManager configManager;
+    private final OpenAiCompatibleClient llmClient;
+    private final AiPlayerRegistry registry;
 
-    @Override
-    public void onInitialize() {
-        Path configPath = FabricLoader.getInstance().getConfigDir().resolve("synapseplayer.json");
+    public SynapsePlayerMod() {
+        Path configPath = FMLPaths.CONFIGDIR.get().resolve("synapseplayer.json");
         this.configManager = new ConfigManager(configPath);
         this.configManager.loadOrCreate();
 
         this.llmClient = new OpenAiCompatibleClient();
         this.registry = new AiPlayerRegistry(configManager, llmClient);
 
-        // Register GUI <-> Server network handlers
-        SynapsePackets.registerServerReceivers(registry, configManager, llmClient);
+        // Register Forge SimpleChannel GUI <-> Server packets
+        SynapsePackets.register(registry, configManager, llmClient);
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                SynapseCommands.register(dispatcher, registry, configManager)
-        );
+        IEventBus forgeBus = MinecraftForge.EVENT_BUS;
+        forgeBus.addListener(this::onRegisterCommands);
+        forgeBus.addListener(this::onServerTick);
+        forgeBus.addListener(this::onServerChat);
+        forgeBus.addListener(this::onServerStopping);
 
-        ServerTickEvents.END_SERVER_TICK.register(server -> registry.tickAll());
+        // Register client-only hotkey & tick hooks safely without loading client classes on dedicated servers
+        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SynapsePlayerClient.init(modBus));
 
-        ServerMessageEvents.CHAT_MESSAGE.register((signedMessage, sender, params) ->
-                registry.handleHumanChat(sender, signedMessage.getContent().getString())
-        );
+        LOGGER.info("SynapsePlayer (Forge 1.20.1) initialized! Press K in-game for the GUI panel, or use /ai.");
+    }
 
+    private void onRegisterCommands(RegisterCommandsEvent event) {
+        SynapseCommands.register(event.getDispatcher(), registry, configManager);
+    }
+
+    private void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            registry.tickAll();
+        }
+    }
+
+    private void onServerChat(ServerChatEvent event) {
+        registry.handleHumanChat(event.getPlayer(), event.getRawText());
+    }
+
+    private void onServerStopping(ServerStoppingEvent event) {
         // Clean up active AI players when leaving a world / stopping server.
         // Note: Do NOT permanently terminate llmClient here, because in singleplayer
-        // onInitialize() only runs once per game launch while SERVER_STOPPING runs on every world exit.
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            LOGGER.info("Server stopping: despawning AI players cleanly...");
-            registry.shutdownAll();
-        });
-
-        LOGGER.info("SynapsePlayer initialized! Press K in-game for the GUI panel, or use /ai.");
+        // the mod constructor only runs once per game launch while ServerStoppingEvent runs on every world exit.
+        LOGGER.info("Server stopping: despawning AI players cleanly...");
+        registry.shutdownAll();
     }
 }

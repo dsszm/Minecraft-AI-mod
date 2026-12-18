@@ -1,61 +1,54 @@
 package dev.synapseplayer.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.synapseplayer.network.SynapsePackets;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Client-side Fabric entrypoint registering the hotkey (default: K) and S2C GUI sync packets.
+ * Client-side Forge setup registering the hotkey (default: K) and opening the in-game control panel.
  */
-public final class SynapsePlayerClient implements ClientModInitializer {
-    private static KeyBinding openPanelKey;
+public final class SynapsePlayerClient {
+    private static KeyMapping openPanelKey;
 
-    @Override
-    public void onInitializeClient() {
-        openPanelKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.synapseplayer.open_gui",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_K,
-                "category.synapseplayer"
-        ));
-
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (openPanelKey.wasPressed()) {
-                if (client.player != null && client.currentScreen == null) {
-                    openControlScreen(client);
-                }
-            }
-        });
-
-        ClientPlayNetworking.registerGlobalReceiver(SynapsePackets.S2C_SYNC_STATE, (client, handler, buf, responseSender) -> {
-            String rawJson = buf.readString(65536);
-            client.execute(() -> {
-                ClientGuiState.applySyncJson(rawJson);
-                if (client.currentScreen instanceof SynapseControlScreen screen) {
-                    screen.onServerStateUpdated();
-                }
-            });
-        });
-
-        ClientPlayNetworking.registerGlobalReceiver(SynapsePackets.S2C_TOAST, (client, handler, buf, responseSender) -> {
-            String rawJson = buf.readString(4096);
-            client.execute(() -> ClientGuiState.applyToastJson(rawJson));
-        });
-
-        ClientPlayNetworking.registerGlobalReceiver(SynapsePackets.S2C_OPEN_GUI, (client, handler, buf, responseSender) ->
-                client.execute(() -> openControlScreen(client)));
+    private SynapsePlayerClient() {
     }
 
-    public static void openControlScreen(MinecraftClient client) {
-        if (ClientPlayNetworking.canSend(SynapsePackets.C2S_REQUEST_STATE)) {
-            ClientPlayNetworking.send(SynapsePackets.C2S_REQUEST_STATE, PacketByteBufs.empty());
+    public static void init(IEventBus modEventBus) {
+        modEventBus.addListener(SynapsePlayerClient::onRegisterKeyMappings);
+        MinecraftForge.EVENT_BUS.addListener(SynapsePlayerClient::onClientTick);
+    }
+
+    private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        openPanelKey = new KeyMapping(
+                "key.synapseplayer.open_gui",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_K,
+                "category.synapseplayer"
+        );
+        event.register(openPanelKey);
+    }
+
+    private static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || openPanelKey == null) {
+            return;
+        }
+        Minecraft client = Minecraft.getInstance();
+        while (openPanelKey.consumeClick()) {
+            if (client.player != null && client.screen == null) {
+                openControlScreen(client);
+            }
+        }
+    }
+
+    public static void openControlScreen(Minecraft client) {
+        if (ClientPacketHandler.canSendToServer()) {
+            SynapsePackets.CHANNEL.sendToServer(new SynapsePackets.C2SRequestStatePacket());
         }
         client.setScreen(new SynapseControlScreen());
     }

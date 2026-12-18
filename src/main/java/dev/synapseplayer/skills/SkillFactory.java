@@ -2,7 +2,7 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.ActionDirective;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 /**
  * Translates an LLM-produced {@link ActionDirective} into a validated, deterministic {@link Skill} instance.

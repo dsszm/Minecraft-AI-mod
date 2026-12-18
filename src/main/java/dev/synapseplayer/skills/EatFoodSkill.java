@@ -24,7 +24,7 @@ public final class EatFoodSkill implements Skill {
     public SkillStatus tick(SynapseAgent agent) {
         SynapseServerPlayer self = agent.getPlayer();
         if (!started) {
-            if (self.getHungerManager().getFoodLevel() >= 20 && self.getHealth() >= self.getMaxHealth()) {
+            if (self.getFoodData().getFoodLevel() >= 20 && self.getHealth() >= self.getMaxHealth()) {
                 outcome = "Already full hunger and health.";
                 return SkillStatus.SUCCEEDED;
             }
@@ -39,7 +39,7 @@ public final class EatFoodSkill implements Skill {
         if (self.getBodyController().isEating()) {
             return SkillStatus.RUNNING;
         }
-        outcome = "Ate food (food=" + self.getHungerManager().getFoodLevel() + "/20, hp="
+        outcome = "Ate food (food=" + self.getFoodData().getFoodLevel() + "/20, hp="
                 + String.format("%.1f", self.getHealth()) + ").";
         return SkillStatus.SUCCEEDED;
     }

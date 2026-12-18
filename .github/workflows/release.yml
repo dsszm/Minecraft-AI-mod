@@ -1,4 +1,4 @@
-name: Release Mod JAR
+name: Release Forge Mod JAR
 
 on:
   push:

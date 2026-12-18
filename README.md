@@ -1,42 +1,15 @@
-# SynapsePlayer（灵犀玩家）
+# SynapsePlayer（灵犀玩家）- Forge 1.20.1 版
 
-**简体中文** | [English](./README_EN.md) | [Forge 1.20.1 分支](../../tree/forge-1.20.1)
+**简体中文** | [English](./README_EN.md) | [Fabric 1.20.1 主分支](../../tree/main)
 
 [![Minecraft 1.20.1](https://img.shields.io/badge/Minecraft-1.20.1-62B47A?logo=minecraft)](https://www.minecraft.net/)
-[![Fabric](https://img.shields.io/badge/Loader-Fabric-DBC09E)](https://fabricmc.net/)
-[![Forge](https://img.shields.io/badge/Loader-Forge%2047.2%2B-3F51B5)](../../tree/forge-1.20.1)
+[![Forge](https://img.shields.io/badge/Loader-Forge%2047.2%2B-3F51B5)](https://files.minecraftforge.net/)
 [![Java 17](https://img.shields.io/badge/Java-17-orange)](https://adoptium.net/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-> **多加载器支持**：当前 `main` 分支为 **Fabric 1.20.1** 版本；**Forge 1.20.1** 版本位于 [`forge-1.20.1`](../../tree/forge-1.20.1) 分支，两者的成品 JAR 均可在 [Releases](../../releases) 中下载。
+本分支是 **SynapsePlayer（灵犀玩家）** 的 **Minecraft Java 版 1.20.1 Forge 移植版本**（Fabric 版本见 [`main`](../../tree/main) 分支）。可将任意 **OpenAI 兼容大语言模型**（DeepSeek、本地 Ollama、OpenAI、通义千问、LM Studio、硅基流动等）直接接入游戏，使其成为一名拥有真实背包、血量、饥饿度、Tab 列表身份、物理移动与生存技能的 **AI 玩家队友**，并内置**游戏内图形化控制面板（按 `K` 键打开）**。
 
-一个从零原创编写的 **Minecraft Java 版 1.20.1 Fabric 模组**，可将任意 **OpenAI 兼容大语言模型**（DeepSeek、本地 Ollama、OpenAI、通义千问、LM Studio、硅基流动等）直接接入游戏，使其成为一名拥有真实背包、血量、饥饿度、Tab 列表身份、物理移动与生存技能的 **AI 玩家队友**，并内置**游戏内图形化控制面板（按 `K` 键打开）**。
-
-> 无需运行外部 Node.js / Python 机器人进程，**单人世界与多人专用服务器开箱即用**。
-
----
-
-## 系统架构
-
-```mermaid
-flowchart LR
-    Player["人类玩家 (聊天 / K键面板 / 指令)"] --> Net["Fabric 双端同步 & 指令层"]
-    Net --> Agent["SynapseAgent 双回路大脑"]
-    subgraph Fast["快回路 (20 TPS · 零延迟)"]
-        Reflex["SurvivalReflexEngine 生存本能"]
-        Skills["11项确定性技能 & 3D A* 寻路"]
-    end
-    subgraph Slow["慢回路 (异步 HTTP · 不卡主线程)"]
-        Scanner["WorldPerceptionScanner 环境快照"]
-        LLM["OpenAiCompatibleClient (DeepSeek / Ollama / OpenAI)"]
-        Parser["DirectiveParser (tool_calls / JSON / <think>过滤)"]
-    end
-    Agent --> Reflex
-    Agent --> Skills
-    Agent --> Scanner --> LLM --> Parser --> Agent
-    Reflex --> Body["SynapseServerPlayer & AiBodyController"]
-    Skills --> Body
-```
+> 无需运行外部 Node.js / Python 机器人进程，**单人世界与多人 Forge 专用服务器开箱即用**，且**无需额外前置模组**。
 
 ---
 
@@ -46,7 +19,7 @@ flowchart LR
    - **伙伴管理页**：一键召唤/移除 AI 玩家、实时查看坐标/血量/饱食度/思考内容/错误信息、回车发消息对话、实时编辑性格人设，内置 **8 个免打字快捷按钮**（`跟随我`、`去砍树`、`挖石头`、`建庇护所`、`切换模式`、`停止行动`、`传送过来`、`移除 AI`）。
    - **API 设置页**：内置 **DeepSeek / DeepSeek-R1 / 本地 Ollama / OpenAI / 通义千问** 一键预设，以及 **「⚡ 测试 API 连接」** 实时连通性与耗时检测。
 2. **真实服务端虚拟玩家内核 (`dev.synapseplayer.entity`)**
-   - `SynapseServerPlayer` 继承 `ServerPlayerEntity`，通过基于 Netty `EmbeddedChannel` 的 `VirtualClientConnection` 与 `VirtualPlayNetworkHandler` 注册进原版 `PlayerManager`。
+   - `SynapseServerPlayer` 继承 `ServerPlayer`，通过基于 Netty `EmbeddedChannel` 的 `VirtualClientConnection` 与 `VirtualPlayNetworkHandler` 注册进原版/Forge `PlayerList`。
    - `AiBodyController` 在服务端驱动真实重力、行走/疾跑/跳跃、涉水游泳、摔落伤害、方块挖掘进度与自动换工具、方块放置、近战攻速冷却、进食与掉落物拾取。
 3. **有界 3D A* 寻路与结构化感知 (`dev.synapseplayer.navigation` & `dev.synapseplayer.perception`)**
    - `VoxelPathfinder` 专为 2 格高玩家设计：支持防挤角对角行走、1 格爬升、1–3 格安全下落、涉水、避开岩浆/火焰/仙人掌，以及节点预算截断下的部分路径推进。
@@ -56,6 +29,8 @@ flowchart LR
    - **慢回路（异步 HTTP）**：基于 Java 17 内置 `HttpClient`（支持单人切换存档自动恢复线程池），同时兼容 OpenAI 原生 `tool_calls`、JSON 代码块回退与 `<think>...</think>` 思维链过滤。
 5. **确定性玩家技能与实时配方合成 (`dev.synapseplayer.skills`)**
    - 内置 11 种技能：采集挖矿、真实 `RecipeManager` 合成（缺工作台时自动寻路或放置随身工作台）、方块放置、5×5×3 生存庇护所建造、移动、跟随、战斗、进食、给玩家递送物品、探索与观察。默认保护玩家箱子、床、熔炉、信标与刷怪笼。
+6. **Forge `SimpleChannel` 双端同步与专用服务端隔离 (`dev.synapseplayer.network`)**
+   - 客户端类通过 `DistExecutor` 与独立 `ClientPacketHandler` 完全隔离，保证专用服务端安全加载。
 
 ---
 
@@ -63,11 +38,10 @@ flowchart LR
 
 - **Minecraft**: `1.20.1` (Java Edition)
 - **Java**: `JDK / JRE 17+`
-- **模组加载器**: [Fabric Loader](https://fabricmc.net/) `>= 0.15.0`
-- **前置模组**: [Fabric API](https://modrinth.com/mod/fabric-api) (`1.20.1` 对应版本)
+- **模组加载器**: [Minecraft Forge](https://files.minecraftforge.net/) `1.20.1 - 47.2.0+`（推荐 `47.4.0` 或最新稳定版，**无需额外前置模组**）
 
-1. 从 [Releases](../../releases) 下载最新 `synapseplayer-1.1.0.jar`（或自行执行 `./gradlew build` 编译，位于 `build/libs/synapseplayer-1.1.0.jar`）。
-2. 将 `synapseplayer-1.1.0.jar` 与 `fabric-api` 放入 Minecraft 1.20.1 Fabric 版本的 `mods/` 文件夹。
+1. 从 [Releases](../../releases) 下载最新 `synapseplayer-forge-1.20.1-1.1.0.jar`（或自行执行 `./gradlew build` 编译，位于 `build/libs/`）。
+2. 将 `synapseplayer-forge-1.20.1-1.1.0.jar` 放入 Minecraft 1.20.1 Forge 版本的 `mods/` 文件夹。
 3. 进入任意世界，按 **`K` 键** 打开控制面板：
    - 切换到 **「API设置」**，点击你的服务商预设（如 `DeepSeek` 或 `本地Ollama`），填入 API Key，点 **「✔ 保存配置」**，再点 **「⚡ 测试 API 连接」** 确认连通。
    - 切回 **「伙伴管理」**，点 **「+ 召唤 AI」**，即可开始互动！
@@ -107,6 +81,7 @@ flowchart LR
 
 ## 更多文档
 
+- Fabric 1.20.1 版本：[main 分支](../../tree/main)
 - 更新日志：[CHANGELOG.md](./CHANGELOG.md)
 - 贡献指南：[CONTRIBUTING.md](./CONTRIBUTING.md)
 - 安全策略：[SECURITY.md](./SECURITY.md)

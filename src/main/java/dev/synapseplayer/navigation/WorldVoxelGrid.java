@@ -1,85 +1,85 @@
 package dev.synapseplayer.navigation;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.DoorBlock;
-import net.minecraft.block.FenceGateBlock;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 
 /**
- * {@link VoxelGrid} adapter backed by a live Minecraft {@link ServerWorld}.
+ * {@link VoxelGrid} adapter backed by a live Minecraft {@link ServerLevel}.
  */
 public final class WorldVoxelGrid implements VoxelGrid {
-    private final ServerWorld world;
-    private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+    private final ServerLevel level;
+    private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
-    public WorldVoxelGrid(ServerWorld world) {
-        this.world = world;
+    public WorldVoxelGrid(ServerLevel level) {
+        this.level = level;
     }
 
     @Override
     public boolean isSolidSupport(int x, int y, int z) {
-        if (y < world.getBottomY() || y >= world.getTopY()) {
+        if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) {
             return false;
         }
-        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+        if (!level.hasChunk(x >> 4, z >> 4)) {
             return false;
         }
         cursor.set(x, y, z);
-        BlockState state = world.getBlockState(cursor);
-        return !state.getCollisionShape(world, cursor).isEmpty() && !isHazardState(state);
+        BlockState state = level.getBlockState(cursor);
+        return !state.getCollisionShape(level, cursor).isEmpty() && !isHazardState(state);
     }
 
     @Override
     public boolean isPassable(int x, int y, int z) {
-        if (y < world.getBottomY() || y >= world.getTopY()) {
+        if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) {
             return false;
         }
-        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+        if (!level.hasChunk(x >> 4, z >> 4)) {
             return false;
         }
         cursor.set(x, y, z);
-        BlockState state = world.getBlockState(cursor);
+        BlockState state = level.getBlockState(cursor);
         if (state.isAir()) {
             return true;
         }
-        if (state.getBlock() instanceof DoorBlock && state.get(DoorBlock.OPEN)) {
+        if (state.getBlock() instanceof DoorBlock && state.getValue(DoorBlock.OPEN)) {
             return true;
         }
-        if (state.getBlock() instanceof FenceGateBlock && state.get(FenceGateBlock.OPEN)) {
+        if (state.getBlock() instanceof FenceGateBlock && state.getValue(FenceGateBlock.OPEN)) {
             return true;
         }
-        return state.getCollisionShape(world, cursor).isEmpty();
+        return state.getCollisionShape(level, cursor).isEmpty();
     }
 
     @Override
     public boolean isHazard(int x, int y, int z) {
-        if (y < world.getBottomY()) {
+        if (y < level.getMinBuildHeight()) {
             return true;
         }
-        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+        if (!level.hasChunk(x >> 4, z >> 4)) {
             return true;
         }
         cursor.set(x, y, z);
-        return isHazardState(world.getBlockState(cursor));
+        return isHazardState(level.getBlockState(cursor));
     }
 
     @Override
     public boolean isWater(int x, int y, int z) {
-        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+        if (!level.hasChunk(x >> 4, z >> 4)) {
             return false;
         }
         cursor.set(x, y, z);
-        FluidState fluid = world.getFluidState(cursor);
-        return fluid.isIn(FluidTags.WATER);
+        FluidState fluid = level.getFluidState(cursor);
+        return fluid.is(FluidTags.WATER);
     }
 
     private static boolean isHazardState(BlockState state) {
-        if (state.getFluidState().isIn(FluidTags.LAVA)) {
+        if (state.getFluidState().is(FluidTags.LAVA)) {
             return true;
         }
         Block block = state.getBlock();

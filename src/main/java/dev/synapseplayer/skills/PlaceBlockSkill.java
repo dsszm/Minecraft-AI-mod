@@ -2,10 +2,10 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 /**
  * Navigates near a target coordinate (or selects a free adjacent tile) and places a block from inventory.
@@ -19,7 +19,7 @@ public final class PlaceBlockSkill implements Skill {
 
     public PlaceBlockSkill(String blockQuery, BlockPos targetPos) {
         this.blockQuery = RecipeCraftingService.normalizeId(blockQuery == null ? "" : blockQuery);
-        this.targetPos = targetPos == null ? null : targetPos.toImmutable();
+        this.targetPos = targetPos == null ? null : targetPos.immutable();
     }
 
     @Override
@@ -52,14 +52,14 @@ public final class PlaceBlockSkill implements Skill {
         }
 
         if (targetPos == null) {
-            targetPos = self.getBodyController().findNearbyPlaceableSpot(self.getBlockPos());
+            targetPos = self.getBodyController().findNearbyPlaceableSpot(self.blockPosition());
             if (targetPos == null) {
                 outcome = "No clear adjacent spot found to place " + blockQuery + ".";
                 return SkillStatus.FAILED;
             }
         }
 
-        double distSq = self.getBlockPos().getSquaredDistance(targetPos);
+        double distSq = self.blockPosition().distSqr(targetPos);
         if (distSq > 16.0) {
             PathNavigator.StepState state = navigator.navigateTo(
                     self, targetPos, 3.0, false, agent.getConfig().maxPathfindNodes);

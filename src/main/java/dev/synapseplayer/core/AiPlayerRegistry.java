@@ -6,10 +6,10 @@ import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.config.ConfigManager;
 import dev.synapseplayer.entity.SynapseServerPlayer;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameMode;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,9 +44,9 @@ public final class AiPlayerRegistry {
 
     public SpawnResult spawnAgent(
             MinecraftServer server,
-            ServerWorld world,
+            ServerLevel level,
             String rawName,
-            Vec3d spawnPos,
+            Vec3 spawnPos,
             float yaw,
             float pitch,
             AgentMode mode,
@@ -59,7 +59,7 @@ public final class AiPlayerRegistry {
         if (agentsByLowerName.containsKey(key)) {
             return new SpawnResult(false, "AI玩家 '" + rawName + "' 已经存在。", null);
         }
-        if (server.getPlayerManager().getPlayer(rawName) != null) {
+        if (server.getPlayerList().getPlayerByName(rawName) != null) {
             return new SpawnResult(false, "服务器上已有同名玩家 '" + rawName + "'。", null);
         }
         int limit = configManager.get().maxActiveAgents;
@@ -68,7 +68,7 @@ public final class AiPlayerRegistry {
         }
 
         SynapseServerPlayer aiPlayer = SynapseServerPlayer.spawn(
-                server, world, rawName, spawnPos, yaw, pitch, GameMode.SURVIVAL
+                server, level, rawName, spawnPos, yaw, pitch, GameType.SURVIVAL
         );
         SynapseAgent agent = new SynapseAgent(aiPlayer, configManager, llmClient, mode, customPersona);
         aiPlayer.bindAgent(agent, () -> agentsByLowerName.remove(key));
@@ -100,12 +100,12 @@ public final class AiPlayerRegistry {
     public List<String> getAgentNames() {
         List<String> names = new ArrayList<>(agentsByLowerName.size());
         for (SynapseAgent agent : agentsByLowerName.values()) {
-            names.add(agent.getPlayer().getEntityName());
+            names.add(agent.getPlayer().getScoreboardName());
         }
         return names;
     }
 
-    /** Cleans up any removed AI agents on END_SERVER_TICK (per-tick AI logic runs inside SynapseServerPlayer.tick). */
+    /** Cleans up any removed AI agents on END server tick (per-tick AI logic runs inside SynapseServerPlayer.tick). */
     public void tickAll() {
         if (agentsByLowerName.isEmpty()) {
             return;
@@ -132,8 +132,8 @@ public final class AiPlayerRegistry {
      *   <li>If only ONE AI player is active and within 48 blocks, natural chat addresses them directly</li>
      * </ul>
      */
-    public void handleHumanChat(ServerPlayerEntity sender, String message) {
-        if (sender instanceof SynapseServerPlayer || message == null || message.isBlank()) {
+    public void handleHumanChat(ServerPlayer sender, String message) {
+        if (sender == null || sender instanceof SynapseServerPlayer || message == null || message.isBlank()) {
             return;
         }
         if (!configManager.get().enableChatMentions || agentsByLowerName.isEmpty()) {
@@ -145,7 +145,7 @@ public final class AiPlayerRegistry {
         List<SynapseAgent> recipients = new ArrayList<>();
 
         for (SynapseAgent agent : agentsByLowerName.values()) {
-            String aiNameLower = agent.getPlayer().getEntityName().toLowerCase(Locale.ROOT);
+            String aiNameLower = agent.getPlayer().getScoreboardName().toLowerCase(Locale.ROOT);
             if (broadcastAll
                     || lowerMsg.contains("@" + aiNameLower)
                     || containsStandaloneMention(lowerMsg, aiNameLower)) {
@@ -156,14 +156,14 @@ public final class AiPlayerRegistry {
         // Single nearby AI convenience: talking naturally near your solo AI teammate wakes them up
         if (recipients.isEmpty() && agentsByLowerName.size() == 1) {
             SynapseAgent solo = agentsByLowerName.values().iterator().next();
-            if (solo.getPlayer().getServerWorld() == sender.getServerWorld()
-                    && solo.getPlayer().squaredDistanceTo(sender) <= 48.0 * 48.0) {
+            if (solo.getPlayer().serverLevel() == sender.serverLevel()
+                    && solo.getPlayer().distanceToSqr(sender) <= 48.0 * 48.0) {
                 recipients.add(solo);
             }
         }
 
         for (SynapseAgent target : recipients) {
-            target.receivePlayerMessage(sender.getEntityName(), message);
+            target.receivePlayerMessage(sender.getScoreboardName(), message);
         }
     }
 

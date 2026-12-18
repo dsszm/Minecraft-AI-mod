@@ -2,13 +2,13 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +39,7 @@ public final class BuildShelterSkill implements Skill {
     public SkillStatus tick(SynapseAgent agent) {
         SynapseServerPlayer self = agent.getPlayer();
         if (center == null) {
-            center = self.getBlockPos().toImmutable();
+            center = self.blockPosition().immutable();
             generateBlueprint(center);
         }
 
@@ -50,7 +50,7 @@ public final class BuildShelterSkill implements Skill {
 
         while (cursorIndex < blueprint.size()) {
             BlockPos pos = blueprint.get(cursorIndex++);
-            if (!self.getServerWorld().getBlockState(pos).isReplaceable()) {
+            if (!self.serverLevel().getBlockState(pos).canBeReplaced()) {
                 continue;
             }
             Item material = pickBuildingMaterial(self);
@@ -70,7 +70,7 @@ public final class BuildShelterSkill implements Skill {
         // Place an interior torch if available
         if (self.getBodyController().findInventorySlot(Items.TORCH) >= 0) {
             BlockPos torchSpot = center.east();
-            if (self.getServerWorld().getBlockState(torchSpot).isReplaceable()) {
+            if (self.serverLevel().getBlockState(torchSpot).canBeReplaced()) {
                 self.getBodyController().placeBlockFromInventory(torchSpot, Items.TORCH);
             }
         }
@@ -90,25 +90,25 @@ public final class BuildShelterSkill implements Skill {
                     if (!isWall) continue;
                     // Leave doorway on south center at y=0 and y=1
                     if (dz == 2 && dx == 0 && y < 2) continue;
-                    blueprint.add(origin.add(dx, y, dz));
+                    blueprint.add(origin.offset(dx, y, dz));
                 }
             }
         }
         // 5x5 flat roof at y=3
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                blueprint.add(origin.add(dx, 3, dz));
+                blueprint.add(origin.offset(dx, 3, dz));
             }
         }
     }
 
     private static Item pickBuildingMaterial(SynapseServerPlayer self) {
-        PlayerInventory inv = self.getInventory();
+        Inventory inv = self.getInventory();
         Item fallback = null;
-        for (int i = 0; i < inv.main.size(); i++) {
-            ItemStack stack = inv.main.get(i);
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack stack = inv.items.get(i);
             if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem)) continue;
-            String id = Registries.ITEM.getId(stack.getItem()).getPath();
+            String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
             if (id.equals("cobblestone") || id.endsWith("_planks") || id.equals("stone_bricks") || id.equals("cobbled_deepslate")) {
                 return stack.getItem();
             }

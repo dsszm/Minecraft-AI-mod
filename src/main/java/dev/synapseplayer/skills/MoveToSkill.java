@@ -1,7 +1,7 @@
 package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 /**
  * Navigates the AI player to a target 3D coordinate using {@link PathNavigator}.
@@ -13,7 +13,7 @@ public final class MoveToSkill implements Skill {
     private String outcome = "";
 
     public MoveToSkill(BlockPos target) {
-        this.target = target.toImmutable();
+        this.target = target.immutable();
     }
 
     @Override
@@ -34,7 +34,7 @@ public final class MoveToSkill implements Skill {
             return SkillStatus.FAILED;
         }
 
-        double distSq = agent.getPlayer().getPos().squaredDistanceTo(
+        double distSq = agent.getPlayer().position().distanceToSqr(
                 target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
         boolean sprint = distSq > 36.0;
 

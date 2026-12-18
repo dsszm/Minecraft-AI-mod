@@ -2,7 +2,7 @@ package dev.synapseplayer.skills;
 
 import dev.synapseplayer.brain.SynapseAgent;
 import dev.synapseplayer.entity.SynapseServerPlayer;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Follows a specified player (or the nearest human player if unspecified) at a comfortable distance.
@@ -33,19 +33,19 @@ public final class FollowPlayerSkill implements Skill {
     public SkillStatus tick(SynapseAgent agent) {
         ticksElapsed++;
         SynapseServerPlayer self = agent.getPlayer();
-        ServerPlayerEntity target = resolveTargetPlayer(self);
+        ServerPlayer target = resolveTargetPlayer(self);
         if (target == null) {
             outcome = "Could not find player '" + targetPlayerName + "' in the same dimension.";
             return SkillStatus.FAILED;
         }
 
-        double dist = Math.sqrt(self.squaredDistanceTo(target));
+        double dist = Math.sqrt(self.distanceToSqr(target));
         if (dist <= desiredDistance) {
             self.getBodyController().clearMovement();
             self.getBodyController().lookAt(target);
             // Complete gracefully after staying with the player for a while so the AI can re-evaluate
             if (ticksElapsed >= 160) {
-                outcome = "Accompanied " + target.getEntityName() + " closely.";
+                outcome = "Accompanied " + target.getScoreboardName() + " closely.";
                 return SkillStatus.SUCCEEDED;
             }
             return SkillStatus.RUNNING;
@@ -54,31 +54,31 @@ public final class FollowPlayerSkill implements Skill {
         boolean sprint = dist > desiredDistance + 4.0;
         PathNavigator.StepState state = navigator.navigateTo(
                 self,
-                target.getBlockPos(),
+                target.blockPosition(),
                 desiredDistance,
                 sprint,
                 agent.getConfig().maxPathfindNodes
         );
         if (state == PathNavigator.StepState.STUCK) {
-            outcome = "Lost path while trying to follow " + target.getEntityName() + ".";
+            outcome = "Lost path while trying to follow " + target.getScoreboardName() + ".";
             return SkillStatus.FAILED;
         }
         return SkillStatus.RUNNING;
     }
 
-    private ServerPlayerEntity resolveTargetPlayer(SynapseServerPlayer self) {
-        ServerPlayerEntity best = null;
+    private ServerPlayer resolveTargetPlayer(SynapseServerPlayer self) {
+        ServerPlayer best = null;
         double bestDistSq = Double.MAX_VALUE;
-        for (ServerPlayerEntity p : self.getServerWorld().getPlayers()) {
+        for (ServerPlayer p : self.serverLevel().players()) {
             if (p == self || p.isSpectator()) continue;
             if (!targetPlayerName.isEmpty()) {
-                if (p.getEntityName().equalsIgnoreCase(targetPlayerName)) {
+                if (p.getScoreboardName().equalsIgnoreCase(targetPlayerName)) {
                     return p;
                 }
             } else {
                 // Skip other AI players when looking for nearest human
                 if (p instanceof SynapseServerPlayer) continue;
-                double d = self.squaredDistanceTo(p);
+                double d = self.distanceToSqr(p);
                 if (d < bestDistSq) {
                     bestDistSq = d;
                     best = p;

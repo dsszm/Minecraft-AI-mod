@@ -1,37 +1,37 @@
 package dev.synapseplayer.entity;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MovementType;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.FoodComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ToolItem;
-import net.minecraft.network.packet.s2c.play.ItemPickupAnimationS2CPacket;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameMode;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TieredItem;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
 /**
  * Embodied server-side physics and motor controller for {@link SynapseServerPlayer}.
  * <p>
- * Because vanilla {@code ServerPlayerEntity} normally relies on client-side physics packets,
+ * Because vanilla {@code ServerPlayer} normally relies on client-side physics packets,
  * this controller drives realistic walking, sprinting, jumping, swimming, gravity, collision stepping,
  * block-mining progression, block placement, melee combat, eating, and dropped-item pickup directly
  * on the server thread.
@@ -47,7 +47,7 @@ public final class AiBodyController {
     private final SynapseServerPlayer player;
 
     // Intended per-tick locomotion vector (set by active skill or reflex, cleared after physics step)
-    private Vec3d moveTarget = null;
+    private Vec3 moveTarget = null;
     private boolean wantsSprint = false;
     private boolean wantsJump = false;
     private boolean wantsSwimUp = false;
@@ -66,11 +66,11 @@ public final class AiBodyController {
 
     public AiBodyController(SynapseServerPlayer player) {
         this.player = player;
-        this.player.setStepHeight(0.6f);
+        this.player.setMaxUpStep(0.6f);
     }
 
     /** Schedules movement toward a world-space point for the current tick. */
-    public void steerToward(Vec3d target, boolean sprint) {
+    public void steerToward(Vec3 target, boolean sprint) {
         this.moveTarget = target;
         this.wantsSprint = sprint;
     }
@@ -92,37 +92,37 @@ public final class AiBodyController {
     }
 
     /** Smoothly rotates the AI player's head and body to look at a world point. */
-    public void lookAt(Vec3d target) {
+    public void lookAt(Vec3 target) {
         this.lockedLookThisTick = true;
-        Vec3d eyes = player.getEyePos();
+        Vec3 eyes = player.getEyePosition();
         double dx = target.x - eyes.x;
         double dy = target.y - eyes.y;
         double dz = target.z - eyes.z;
         double horiz = Math.sqrt(dx * dx + dz * dz);
 
-        float yaw = (float) (MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
-        float pitch = (float) -(MathHelper.atan2(dy, horiz) * (180.0 / Math.PI));
-        pitch = MathHelper.clamp(pitch, -89.0f, 89.0f);
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
+        float pitch = (float) -(Mth.atan2(dy, horiz) * (180.0 / Math.PI));
+        pitch = Mth.clamp(pitch, -89.0f, 89.0f);
 
-        player.setYaw(yaw);
-        player.setPitch(pitch);
-        player.setHeadYaw(yaw);
-        player.setBodyYaw(yaw);
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+        player.setYHeadRot(yaw);
+        player.setYBodyRot(yaw);
     }
 
     public void lookAt(BlockPos pos) {
-        lookAt(Vec3d.ofCenter(pos));
+        lookAt(Vec3.atCenterOf(pos));
     }
 
     public void lookAt(Entity entity) {
-        lookAt(entity.getEyePos());
+        lookAt(entity.getEyePosition());
     }
 
     /**
      * Advances 1 tick of server-side player physics, item pickup, and eating progression.
      */
     public void tickPhysics() {
-        if (player.isDead() || player.isRemoved()) {
+        if (player.isDeadOrDying() || player.isRemoved()) {
             return;
         }
         if (jumpCooldownTicks > 0) {
@@ -135,12 +135,12 @@ public final class AiBodyController {
         // Pull nearby dropped items into inventory like a genuine player
         pickupNearbyItems();
 
-        Vec3d vel = player.getVelocity();
+        Vec3 vel = player.getDeltaMovement();
         double vx = vel.x;
         double vy = vel.y;
         double vz = vel.z;
 
-        boolean inWater = player.isTouchingWater();
+        boolean inWater = player.isInWater();
         boolean inLava = player.isInLava();
 
         if (moveTarget != null) {
@@ -150,7 +150,7 @@ public final class AiBodyController {
             double horizDist = Math.sqrt(dx * dx + dz * dz);
 
             if (horizDist > 0.08) {
-                double speed = inWater ? WATER_SPEED : (wantsSprint && player.getHungerManager().getFoodLevel() > 6 ? SPRINT_SPEED : WALK_SPEED);
+                double speed = inWater ? WATER_SPEED : (wantsSprint && player.getFoodData().getFoodLevel() > 6 ? SPRINT_SPEED : WALK_SPEED);
                 if (isEating()) {
                     speed *= 0.45;
                 }
@@ -163,29 +163,29 @@ public final class AiBodyController {
 
                 // Rotate body naturally in walking direction if not mining/fighting another target
                 if (miningPos == null && !lockedLookThisTick) {
-                    float yaw = (float) (MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
-                    player.setYaw(yaw);
-                    player.setHeadYaw(yaw);
-                    player.setBodyYaw(yaw);
+                    float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
+                    player.setYRot(yaw);
+                    player.setYHeadRot(yaw);
+                    player.setYBodyRot(yaw);
                 }
 
                 // Auto-jump if destination is higher or we collided horizontally into a 1-block ledge
-                if ((dy > 0.45 || player.horizontalCollision) && player.isOnGround() && jumpCooldownTicks == 0) {
+                if ((dy > 0.45 || player.horizontalCollision) && player.onGround() && jumpCooldownTicks == 0) {
                     wantsJump = true;
                 }
                 if (inWater && dy > 0.15) {
                     wantsSwimUp = true;
                 }
 
-                player.setSprinting(wantsSprint && !inWater && !isEating() && player.getHungerManager().getFoodLevel() > 6);
-                player.addExhaustion(wantsSprint ? 0.008f : 0.0015f);
+                player.setSprinting(wantsSprint && !inWater && !isEating() && player.getFoodData().getFoodLevel() > 6);
+                player.causeFoodExhaustion(wantsSprint ? 0.008f : 0.0015f);
             } else {
                 vx *= 0.5;
                 vz *= 0.5;
                 player.setSprinting(false);
             }
         } else {
-            double drag = player.isOnGround() ? 0.55 : 0.91;
+            double drag = player.onGround() ? 0.55 : 0.91;
             vx *= drag;
             vz *= drag;
             if (Math.abs(vx) < 0.003) vx = 0;
@@ -203,28 +203,28 @@ public final class AiBodyController {
             vx *= 0.86;
             vz *= 0.86;
         } else {
-            if (wantsJump && player.isOnGround() && jumpCooldownTicks == 0) {
+            if (wantsJump && player.onGround() && jumpCooldownTicks == 0) {
                 vy = JUMP_VELOCITY;
                 jumpCooldownTicks = 6;
-                player.addExhaustion(0.05f);
+                player.causeFoodExhaustion(0.05f);
             } else {
                 vy = (vy - GRAVITY) * 0.98;
             }
         }
 
         double prevY = player.getY();
-        player.setVelocity(vx, vy, vz);
-        player.move(MovementType.SELF, player.getVelocity());
+        player.setDeltaMovement(vx, vy, vz);
+        player.move(MoverType.SELF, player.getDeltaMovement());
 
         // Apply accurate fall damage on landing
         double dyMoved = player.getY() - prevY;
-        if (player.isOnGround()) {
+        if (player.onGround()) {
             if (player.fallDistance > 3.0f && !inWater) {
-                player.handleFallDamage(player.fallDistance, 1.0f, player.getDamageSources().fall());
+                player.causeFallDamage(player.fallDistance, 1.0f, player.damageSources().fall());
             }
             player.fallDistance = 0.0f;
-            if (player.getVelocity().y < 0) {
-                player.setVelocity(player.getVelocity().x, 0.0, player.getVelocity().z);
+            if (player.getDeltaMovement().y < 0) {
+                player.setDeltaMovement(player.getDeltaMovement().x, 0.0, player.getDeltaMovement().z);
             }
         } else if (dyMoved < 0 && !inWater) {
             player.fallDistance += (float) (-dyMoved);
@@ -233,7 +233,7 @@ public final class AiBodyController {
         }
 
         // Update limb swing animation for nearby players observing the AI
-        player.updateLimbs(false);
+        player.calculateEntityAnimation(false);
 
         // Reset per-tick locomotion intents
         clearMovement();
@@ -245,9 +245,9 @@ public final class AiBodyController {
      * @return {@code true} once the block breaks (or is already air).
      */
     public boolean mineBlockTick(BlockPos pos) {
-        ServerWorld world = player.getServerWorld();
-        BlockState state = world.getBlockState(pos);
-        if (state.isAir() || state.getHardness(world, pos) < 0) {
+        ServerLevel level = player.serverLevel();
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || state.getDestroySpeed(level, pos) < 0) {
             resetMining();
             return state.isAir();
         }
@@ -257,23 +257,23 @@ public final class AiBodyController {
 
         if (!pos.equals(miningPos)) {
             resetMining();
-            miningPos = pos.toImmutable();
+            miningPos = pos.immutable();
             miningProgress = 0.0f;
             lastBreakStage = -1;
         }
 
         // Swing arm visually every 4 ticks
-        if (player.age % 4 == 0) {
-            player.swingHand(Hand.MAIN_HAND, true);
+        if (player.tickCount % 4 == 0) {
+            player.swing(InteractionHand.MAIN_HAND, true);
         }
 
-        if (player.interactionManager.getGameMode() == GameMode.CREATIVE) {
-            boolean broken = player.interactionManager.tryBreakBlock(pos);
+        if (player.gameMode.getGameModeForPlayer() == GameType.CREATIVE) {
+            boolean broken = player.gameMode.destroyBlock(pos);
             resetMining();
             return broken;
         }
 
-        float delta = state.calcBlockBreakingDelta(player, world, pos);
+        float delta = state.getDestroyProgress(player, level, pos);
         if (delta <= 0.0f) {
             delta = 0.01f;
         }
@@ -281,13 +281,13 @@ public final class AiBodyController {
 
         int stage = Math.min(9, (int) (miningProgress * 10.0f));
         if (stage != lastBreakStage) {
-            world.setBlockBreakingInfo(player.getId(), pos, stage);
+            level.destroyBlockProgress(player.getId(), pos, stage);
             lastBreakStage = stage;
         }
 
         if (miningProgress >= 1.0f) {
-            world.setBlockBreakingInfo(player.getId(), pos, -1);
-            boolean broken = player.interactionManager.tryBreakBlock(pos);
+            level.destroyBlockProgress(player.getId(), pos, -1);
+            boolean broken = player.gameMode.destroyBlock(pos);
             resetMining();
             return broken;
         }
@@ -296,7 +296,7 @@ public final class AiBodyController {
 
     public void resetMining() {
         if (miningPos != null) {
-            player.getServerWorld().setBlockBreakingInfo(player.getId(), miningPos, -1);
+            player.serverLevel().destroyBlockProgress(player.getId(), miningPos, -1);
             miningPos = null;
         }
         miningProgress = 0.0f;
@@ -310,12 +310,12 @@ public final class AiBodyController {
         if (!(blockItem instanceof BlockItem bi)) {
             return false;
         }
-        ServerWorld world = player.getServerWorld();
-        if (!world.getBlockState(pos).isReplaceable()) {
+        ServerLevel level = player.serverLevel();
+        if (!level.getBlockState(pos).canBeReplaced()) {
             return false;
         }
         // Do not suffocate self inside the placed block
-        Box blockBox = new Box(pos);
+        AABB blockBox = new AABB(pos);
         if (player.getBoundingBox().intersects(blockBox)) {
             return false;
         }
@@ -327,18 +327,18 @@ public final class AiBodyController {
         moveSlotToMainHand(slot);
         lookAt(pos);
 
-        BlockState placementState = bi.getBlock().getDefaultState();
-        if (!placementState.canPlaceAt(world, pos)) {
+        BlockState placementState = bi.getBlock().defaultBlockState();
+        if (!placementState.canSurvive(level, pos)) {
             return false;
         }
 
-        boolean placed = world.setBlockState(pos, placementState, 3);
+        boolean placed = level.setBlock(pos, placementState, 3);
         if (placed) {
-            player.swingHand(Hand.MAIN_HAND, true);
-            world.playSound(null, pos, placementState.getSoundGroup().getPlaceSound(),
-                    SoundCategory.BLOCKS, 1.0f, 1.0f);
+            player.swing(InteractionHand.MAIN_HAND, true);
+            level.playSound(null, pos, placementState.getSoundType(level, pos, player).getPlaceSound(),
+                    SoundSource.BLOCKS, 1.0f, 1.0f);
             if (!player.isCreative()) {
-                player.getMainHandStack().decrement(1);
+                player.getMainHandItem().shrink(1);
             }
         }
         return placed;
@@ -351,7 +351,7 @@ public final class AiBodyController {
         if (target == null || !target.isAlive() || target.isRemoved()) {
             return false;
         }
-        double distSq = player.squaredDistanceTo(target);
+        double distSq = player.distanceToSqr(target);
         if (distSq > 16.0) { // 4.0 blocks reach
             return false;
         }
@@ -359,12 +359,12 @@ public final class AiBodyController {
         lookAt(target);
         equipBestWeapon();
 
-        if (player.getAttackCooldownProgress(0.5f) < 0.9f) {
+        if (player.getAttackStrengthScale(0.5f) < 0.9f) {
             return false;
         }
-        player.swingHand(Hand.MAIN_HAND, true);
+        player.swing(InteractionHand.MAIN_HAND, true);
         player.attack(target);
-        player.resetLastAttackedTicks();
+        player.resetAttackStrengthTicker();
         return true;
     }
 
@@ -382,7 +382,7 @@ public final class AiBodyController {
             return false;
         }
         moveSlotToMainHand(bestSlot);
-        eatingSlot = player.getInventory().selectedSlot;
+        eatingSlot = player.getInventory().selected;
         eatingTicksRemaining = 24;
         return true;
     }
@@ -399,26 +399,26 @@ public final class AiBodyController {
         if (eatingTicksRemaining <= 0) {
             return;
         }
-        ItemStack stack = player.getInventory().getStack(eatingSlot);
-        if (stack.isEmpty() || !stack.isFood()) {
+        ItemStack stack = player.getInventory().getItem(eatingSlot);
+        if (stack.isEmpty() || !stack.isEdible()) {
             eatingTicksRemaining = 0;
             eatingSlot = -1;
             return;
         }
         if (eatingTicksRemaining % 6 == 0) {
-            player.getServerWorld().playSound(null, player.getBlockPos(),
-                    SoundEvents.ENTITY_GENERIC_EAT, SoundCategory.PLAYERS, 0.8f, 1.0f);
+            player.serverLevel().playSound(null, player.blockPosition(),
+                    SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 0.8f, 1.0f);
         }
         eatingTicksRemaining--;
         if (eatingTicksRemaining == 0) {
-            FoodComponent food = stack.getItem().getFoodComponent();
+            FoodProperties food = stack.getFoodProperties(player);
             if (food != null) {
-                player.getHungerManager().eat(stack.getItem(), stack);
+                player.getFoodData().eat(stack.getItem(), stack, player);
                 if (!player.isCreative()) {
-                    stack.decrement(1);
+                    stack.shrink(1);
                 }
-                player.getServerWorld().playSound(null, player.getBlockPos(),
-                        SoundEvents.ENTITY_PLAYER_BURP, SoundCategory.PLAYERS, 0.7f, 1.0f);
+                player.serverLevel().playSound(null, player.blockPosition(),
+                        SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 0.7f, 1.0f);
             }
             eatingSlot = -1;
         }
@@ -428,27 +428,27 @@ public final class AiBodyController {
      * Picks up nearby dropped {@link ItemEntity} entities within vanilla pickup radius.
      */
     private void pickupNearbyItems() {
-        if (player.isSpectator() || player.isDead()) {
+        if (player.isSpectator() || player.isDeadOrDying()) {
             return;
         }
-        Box pickupBox = player.getBoundingBox().expand(1.5, 0.75, 1.5);
-        List<ItemEntity> drops = player.getServerWorld().getEntitiesByClass(
+        AABB pickupBox = player.getBoundingBox().inflate(1.5, 0.75, 1.5);
+        List<ItemEntity> drops = player.serverLevel().getEntitiesOfClass(
                 ItemEntity.class,
                 pickupBox,
-                item -> !item.isRemoved() && !item.cannotPickup() && !item.getStack().isEmpty()
+                item -> !item.isRemoved() && !item.hasPickUpDelay() && !item.getItem().isEmpty()
         );
         for (ItemEntity itemEntity : drops) {
-            ItemStack stack = itemEntity.getStack();
+            ItemStack stack = itemEntity.getItem();
             int originalCount = stack.getCount();
-            if (player.getInventory().insertStack(stack)) {
+            if (player.getInventory().add(stack)) {
                 int picked = originalCount - stack.getCount();
                 if (picked > 0) {
-                    player.getServerWorld().getChunkManager().sendToOtherNearbyPlayers(
+                    player.serverLevel().getChunkSource().broadcast(
                             player,
-                            new ItemPickupAnimationS2CPacket(itemEntity.getId(), player.getId(), picked)
+                            new ClientboundTakeItemEntityPacket(itemEntity.getId(), player.getId(), picked)
                     );
-                    player.getServerWorld().playSound(null, player.getBlockPos(),
-                            SoundEvents.ENTITY_ITEM_PICKUP, SoundCategory.PLAYERS, 0.25f, 1.4f);
+                    player.serverLevel().playSound(null, player.blockPosition(),
+                            SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.25f, 1.4f);
                 }
                 if (stack.isEmpty()) {
                     itemEntity.discard();
@@ -459,19 +459,19 @@ public final class AiBodyController {
 
     /** Equips the fastest valid mining tool for {@code state} into the active hotbar slot. */
     public void equipBestToolFor(BlockState state) {
-        PlayerInventory inv = player.getInventory();
-        int bestSlot = inv.selectedSlot;
-        float bestSpeed = getMiningSpeed(inv.getMainHandStack(), state);
+        Inventory inv = player.getInventory();
+        int bestSlot = inv.selected;
+        float bestSpeed = getMiningSpeed(inv.getSelected(), state);
 
-        for (int i = 0; i < inv.main.size(); i++) {
-            ItemStack candidate = inv.main.get(i);
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack candidate = inv.items.get(i);
             float speed = getMiningSpeed(candidate, state);
             if (speed > bestSpeed + 0.05f) {
                 bestSpeed = speed;
                 bestSlot = i;
             }
         }
-        if (bestSlot != inv.selectedSlot) {
+        if (bestSlot != inv.selected) {
             moveSlotToMainHand(bestSlot);
         }
     }
@@ -480,14 +480,14 @@ public final class AiBodyController {
         if (stack.isEmpty()) {
             return 1.0f;
         }
-        float speed = stack.getMiningSpeedMultiplier(state);
+        float speed = stack.getDestroySpeed(state);
         if (speed > 1.0f) {
-            int eff = EnchantmentHelper.getEfficiency(player);
+            int eff = EnchantmentHelper.getBlockEfficiency(player);
             if (eff > 0) {
                 speed += eff * eff + 1;
             }
         }
-        if (stack.isSuitableFor(state)) {
+        if (stack.isCorrectToolForDrops(state)) {
             speed += 2.0f;
         }
         return speed;
@@ -495,19 +495,19 @@ public final class AiBodyController {
 
     /** Equips the highest attack-damage melee weapon from inventory. */
     public void equipBestWeapon() {
-        PlayerInventory inv = player.getInventory();
-        int bestSlot = inv.selectedSlot;
-        double bestDamage = getAttackDamage(inv.getMainHandStack());
+        Inventory inv = player.getInventory();
+        int bestSlot = inv.selected;
+        double bestDamage = getAttackDamage(inv.getSelected());
 
-        for (int i = 0; i < inv.main.size(); i++) {
-            ItemStack candidate = inv.main.get(i);
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack candidate = inv.items.get(i);
             double dmg = getAttackDamage(candidate);
             if (dmg > bestDamage) {
                 bestDamage = dmg;
                 bestSlot = i;
             }
         }
-        if (bestSlot != inv.selectedSlot) {
+        if (bestSlot != inv.selected) {
             moveSlotToMainHand(bestSlot);
         }
     }
@@ -518,32 +518,32 @@ public final class AiBodyController {
         }
         double total = 1.0;
         var modifiers = stack.getAttributeModifiers(EquipmentSlot.MAINHAND)
-                .get(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+                .get(Attributes.ATTACK_DAMAGE);
         for (var mod : modifiers) {
-            total += mod.getValue();
+            total += mod.getAmount();
         }
-        if (stack.getItem() instanceof ToolItem) {
+        if (stack.getItem() instanceof TieredItem) {
             total += 0.25;
         }
         return total;
     }
 
     public int findBestFoodSlot() {
-        PlayerInventory inv = player.getInventory();
+        Inventory inv = player.getInventory();
         int bestSlot = -1;
         float bestScore = -1.0f;
-        for (int i = 0; i < inv.main.size(); i++) {
-            ItemStack stack = inv.main.get(i);
-            if (stack.isEmpty() || !stack.isFood()) {
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack stack = inv.items.get(i);
+            if (stack.isEmpty() || !stack.isEdible()) {
                 continue;
             }
-            FoodComponent food = stack.getItem().getFoodComponent();
+            FoodProperties food = stack.getFoodProperties(player);
             if (food == null) {
                 continue;
             }
             // Avoid rotten flesh or spider eyes unless starving
-            float score = food.getHunger() + food.getSaturationModifier() * 6.0f;
-            if (!food.getStatusEffects().isEmpty()) {
+            float score = food.getNutrition() + food.getSaturationModifier() * 6.0f;
+            if (!food.getEffects().isEmpty()) {
                 score *= 0.25f;
             }
             if (score > bestScore) {
@@ -555,9 +555,9 @@ public final class AiBodyController {
     }
 
     public int findInventorySlot(Item item) {
-        PlayerInventory inv = player.getInventory();
-        for (int i = 0; i < inv.main.size(); i++) {
-            if (inv.main.get(i).isOf(item)) {
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.items.size(); i++) {
+            if (inv.items.get(i).is(item)) {
                 return i;
             }
         }
@@ -566,28 +566,28 @@ public final class AiBodyController {
 
     /** Ensures the item at {@code slot} is held in the active main-hand hotbar slot. */
     public void moveSlotToMainHand(int slot) {
-        PlayerInventory inv = player.getInventory();
-        if (slot < 0 || slot >= inv.main.size()) {
+        Inventory inv = player.getInventory();
+        if (slot < 0 || slot >= inv.items.size()) {
             return;
         }
         if (slot < 9) {
-            inv.selectedSlot = slot;
+            inv.selected = slot;
         } else {
-            int targetHotbar = inv.selectedSlot;
-            ItemStack handStack = inv.main.get(targetHotbar);
-            inv.main.set(targetHotbar, inv.main.get(slot));
-            inv.main.set(slot, handStack);
+            int targetHotbar = inv.selected;
+            ItemStack handStack = inv.items.get(targetHotbar);
+            inv.items.set(targetHotbar, inv.items.get(slot));
+            inv.items.set(slot, handStack);
         }
     }
 
     /** Finds a clear adjacent position around {@code center} suitable for placing a utility block. */
     public BlockPos findNearbyPlaceableSpot(BlockPos center) {
-        ServerWorld world = player.getServerWorld();
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            BlockPos candidate = center.offset(dir);
-            if (world.getBlockState(candidate).isReplaceable()
-                    && world.getBlockState(candidate.down()).isSolidBlock(world, candidate.down())
-                    && !player.getBoundingBox().intersects(new Box(candidate))) {
+        ServerLevel level = player.serverLevel();
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            BlockPos candidate = center.relative(dir);
+            if (level.getBlockState(candidate).canBeReplaced()
+                    && level.getBlockState(candidate.below()).isFaceSturdy(level, candidate.below(), Direction.UP)
+                    && !player.getBoundingBox().intersects(new AABB(candidate))) {
                 return candidate;
             }
         }

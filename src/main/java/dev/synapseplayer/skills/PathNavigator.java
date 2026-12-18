@@ -4,8 +4,8 @@ import dev.synapseplayer.entity.SynapseServerPlayer;
 import dev.synapseplayer.navigation.GridPos;
 import dev.synapseplayer.navigation.VoxelPathfinder;
 import dev.synapseplayer.navigation.WorldVoxelGrid;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Collections;
 import java.util.List;
@@ -18,7 +18,7 @@ public final class PathNavigator {
     private List<GridPos> waypoints = Collections.emptyList();
     private int index = 0;
     private GridPos lastGoal = null;
-    private Vec3d lastProgressPos = null;
+    private Vec3 lastProgressPos = null;
     private int stuckTicks = 0;
     private int ticksSincePlan = 999;
     private int repathFailures = 0;
@@ -49,8 +49,8 @@ public final class PathNavigator {
             boolean sprint,
             int maxNodes
     ) {
-        Vec3d goalCenter = Vec3d.ofBottomCenter(goal);
-        double distSq = player.getPos().squaredDistanceTo(goalCenter);
+        Vec3 goalCenter = Vec3.atBottomCenterOf(goal);
+        double distSq = player.position().distanceToSqr(goalCenter);
         if (distSq <= arrivalRadius * arrivalRadius) {
             player.getBodyController().clearMovement();
             return StepState.ARRIVED;
@@ -63,8 +63,8 @@ public final class PathNavigator {
         boolean pathExhausted = waypoints.isEmpty() || index >= waypoints.size();
 
         // Check stuck progress every tick
-        if (lastProgressPos == null || player.getPos().squaredDistanceTo(lastProgressPos) > 0.09) {
-            lastProgressPos = player.getPos();
+        if (lastProgressPos == null || player.position().distanceToSqr(lastProgressPos) > 0.09) {
+            lastProgressPos = player.position();
             stuckTicks = 0;
         } else {
             stuckTicks++;
@@ -102,7 +102,7 @@ public final class PathNavigator {
         }
 
         if (index >= waypoints.size()) {
-            if (player.getPos().squaredDistanceTo(goalCenter) <= (arrivalRadius + 0.75) * (arrivalRadius + 0.75)) {
+            if (player.position().distanceToSqr(goalCenter) <= (arrivalRadius + 0.75) * (arrivalRadius + 0.75)) {
                 return StepState.ARRIVED;
             }
             // Partial path ended — repath next tick toward final goal
@@ -111,22 +111,22 @@ public final class PathNavigator {
         }
 
         GridPos next = waypoints.get(index);
-        Vec3d targetVec = new Vec3d(next.x() + 0.5, next.y(), next.z() + 0.5);
+        Vec3 targetVec = new Vec3(next.x() + 0.5, next.y(), next.z() + 0.5);
         player.getBodyController().steerToward(targetVec, sprint);
 
-        if (next.y() > player.getBlockY() && player.isOnGround()) {
+        if (next.y() > player.getBlockY() && player.onGround()) {
             player.getBodyController().requestJump();
         }
-        if (player.isTouchingWater() && next.y() >= player.getBlockY()) {
+        if (player.isInWater() && next.y() >= player.getBlockY()) {
             player.getBodyController().requestSwimUp();
         }
         return StepState.MOVING;
     }
 
     private void recomputePath(SynapseServerPlayer player, GridPos goal, double tolerance, int maxNodes) {
-        BlockPos feet = player.getBlockPos();
+        BlockPos feet = player.blockPosition();
         GridPos start = new GridPos(feet.getX(), feet.getY(), feet.getZ());
-        WorldVoxelGrid grid = new WorldVoxelGrid(player.getServerWorld());
+        WorldVoxelGrid grid = new WorldVoxelGrid(player.serverLevel());
 
         VoxelPathfinder.PathResult result = VoxelPathfinder.findPath(grid, start, goal, tolerance, maxNodes);
         this.waypoints = result.waypoints();

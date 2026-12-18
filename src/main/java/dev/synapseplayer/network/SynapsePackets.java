@@ -8,6 +8,7 @@ import dev.synapseplayer.SynapsePlayerMod;
 import dev.synapseplayer.brain.AgentMode;
 import dev.synapseplayer.brain.OpenAiCompatibleClient;
 import dev.synapseplayer.brain.SynapseAgent;
+import dev.synapseplayer.client.ClientPacketHandler;
 import dev.synapseplayer.config.ConfigManager;
 import dev.synapseplayer.config.ModConfig;
 import dev.synapseplayer.core.AiPlayerRegistry;
@@ -15,68 +16,239 @@ import dev.synapseplayer.entity.SynapseServerPlayer;
 import dev.synapseplayer.skills.BuildShelterSkill;
 import dev.synapseplayer.skills.FollowPlayerSkill;
 import dev.synapseplayer.skills.GatherBlockSkill;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
- * Common packet identifiers and server-side packet receivers bridging the in-game client GUI
+ * Forge {@link SimpleChannel} networking layer bridging the in-game client GUI
  * with the server-side {@link AiPlayerRegistry}, {@link ConfigManager}, and {@link OpenAiCompatibleClient}.
  */
 public final class SynapsePackets {
     private static final Gson GSON = new Gson();
+    private static final String PROTOCOL_VERSION = "1";
+    private static final AtomicBoolean REGISTERED = new AtomicBoolean(false);
 
-    public static final Identifier S2C_SYNC_STATE = new Identifier(SynapsePlayerMod.MOD_ID, "sync_state");
-    public static final Identifier S2C_TOAST = new Identifier(SynapsePlayerMod.MOD_ID, "toast");
-    public static final Identifier S2C_OPEN_GUI = new Identifier(SynapsePlayerMod.MOD_ID, "open_gui");
+    public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
+            .named(ResourceLocation.tryBuild(SynapsePlayerMod.MOD_ID, "main"))
+            .networkProtocolVersion(() -> PROTOCOL_VERSION)
+            .clientAcceptedVersions(v -> PROTOCOL_VERSION.equals(v)
+                    || NetworkRegistry.ABSENT.equals(v)
+                    || NetworkRegistry.ACCEPTVANILLA.equals(v))
+            .serverAcceptedVersions(v -> PROTOCOL_VERSION.equals(v)
+                    || NetworkRegistry.ABSENT.equals(v)
+                    || NetworkRegistry.ACCEPTVANILLA.equals(v))
+            .simpleChannel();
 
-    public static final Identifier C2S_REQUEST_STATE = new Identifier(SynapsePlayerMod.MOD_ID, "request_state");
-    public static final Identifier C2S_AGENT_ACTION = new Identifier(SynapsePlayerMod.MOD_ID, "agent_action");
-    public static final Identifier C2S_UPDATE_CONFIG = new Identifier(SynapsePlayerMod.MOD_ID, "update_config");
-    public static final Identifier C2S_TEST_API = new Identifier(SynapsePlayerMod.MOD_ID, "test_api");
+    private static volatile AiPlayerRegistry activeRegistry;
+    private static volatile ConfigManager activeConfigManager;
+    private static volatile OpenAiCompatibleClient activeLlmClient;
 
     private SynapsePackets() {
     }
 
-    public static void registerServerReceivers(
+    // ---- Packet records ----
+
+    public record S2CSyncStatePacket(String rawJson) {
+        public static void encode(S2CSyncStatePacket msg, FriendlyByteBuf buf) {
+            buf.writeUtf(msg.rawJson, 65536);
+        }
+
+        public static S2CSyncStatePacket decode(FriendlyByteBuf buf) {
+            return new S2CSyncStatePacket(buf.readUtf(65536));
+        }
+
+        public static void handle(S2CSyncStatePacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context ctx = ctxSupplier.get();
+            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ClientPacketHandler.handleSyncState(msg.rawJson)));
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    public record S2CToastPacket(String rawJson) {
+        public static void encode(S2CToastPacket msg, FriendlyByteBuf buf) {
+            buf.writeUtf(msg.rawJson, 4096);
+        }
+
+        public static S2CToastPacket decode(FriendlyByteBuf buf) {
+            return new S2CToastPacket(buf.readUtf(4096));
+        }
+
+        public static void handle(S2CToastPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context ctx = ctxSupplier.get();
+            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ClientPacketHandler.handleToast(msg.rawJson)));
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    public record S2COpenGuiPacket() {
+        public static void encode(S2COpenGuiPacket msg, FriendlyByteBuf buf) {
+            // Empty payload
+        }
+
+        public static S2COpenGuiPacket decode(FriendlyByteBuf buf) {
+            return new S2COpenGuiPacket();
+        }
+
+        public static void handle(S2COpenGuiPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context ctx = ctxSupplier.get();
+            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> ClientPacketHandler::handleOpenGui));
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    public record C2SRequestStatePacket() {
+        public static void encode(C2SRequestStatePacket msg, FriendlyByteBuf buf) {
+            // Empty payload
+        }
+
+        public static C2SRequestStatePacket decode(FriendlyByteBuf buf) {
+            return new C2SRequestStatePacket();
+        }
+
+        public static void handle(C2SRequestStatePacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context ctx = ctxSupplier.get();
+            ServerPlayer sender = ctx.getSender();
+            ctx.enqueueWork(() -> {
+                if (sender != null && activeRegistry != null && activeConfigManager != null) {
+                    sendStateSync(sender, activeRegistry, activeConfigManager);
+                }
+            });
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    public record C2SAgentActionPacket(String rawJson) {
+        public static void encode(C2SAgentActionPacket msg, FriendlyByteBuf buf) {
+            buf.writeUtf(msg.rawJson, 32767);
+        }
+
+        public static C2SAgentActionPacket decode(FriendlyByteBuf buf) {
+            return new C2SAgentActionPacket(buf.readUtf(32767));
+        }
+
+        public static void handle(C2SAgentActionPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context ctx = ctxSupplier.get();
+            ServerPlayer sender = ctx.getSender();
+            ctx.enqueueWork(() -> {
+                if (sender != null && sender.getServer() != null
+                        && activeRegistry != null && activeConfigManager != null) {
+                    handleAgentAction(sender.getServer(), sender, msg.rawJson, activeRegistry, activeConfigManager);
+                }
+            });
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    public record C2SUpdateConfigPacket(String rawJson) {
+        public static void encode(C2SUpdateConfigPacket msg, FriendlyByteBuf buf) {
+            buf.writeUtf(msg.rawJson, 32767);
+        }
+
+        public static C2SUpdateConfigPacket decode(FriendlyByteBuf buf) {
+            return new C2SUpdateConfigPacket(buf.readUtf(32767));
+        }
+
+        public static void handle(C2SUpdateConfigPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context ctx = ctxSupplier.get();
+            ServerPlayer sender = ctx.getSender();
+            ctx.enqueueWork(() -> {
+                if (sender != null && sender.getServer() != null
+                        && activeRegistry != null && activeConfigManager != null) {
+                    handleConfigUpdate(sender.getServer(), sender, msg.rawJson, activeRegistry, activeConfigManager);
+                }
+            });
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    public record C2STestApiPacket(String rawJson) {
+        public static void encode(C2STestApiPacket msg, FriendlyByteBuf buf) {
+            buf.writeUtf(msg.rawJson, 32767);
+        }
+
+        public static C2STestApiPacket decode(FriendlyByteBuf buf) {
+            return new C2STestApiPacket(buf.readUtf(32767));
+        }
+
+        public static void handle(C2STestApiPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context ctx = ctxSupplier.get();
+            ServerPlayer sender = ctx.getSender();
+            ctx.enqueueWork(() -> {
+                if (sender != null && sender.getServer() != null
+                        && activeConfigManager != null && activeLlmClient != null) {
+                    handleTestApi(sender.getServer(), sender, msg.rawJson, activeConfigManager, activeLlmClient);
+                }
+            });
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    // ---- Registration ----
+
+    public static void register(
             AiPlayerRegistry registry,
             ConfigManager configManager,
             OpenAiCompatibleClient llmClient
     ) {
-        // 1. Client requests full GUI state sync
-        ServerPlayNetworking.registerGlobalReceiver(C2S_REQUEST_STATE, (server, player, handler, buf, responseSender) ->
-                server.execute(() -> sendStateSync(player, registry, configManager)));
+        activeRegistry = registry;
+        activeConfigManager = configManager;
+        activeLlmClient = llmClient;
 
-        // 2. Client triggers an AI player action from the GUI
-        ServerPlayNetworking.registerGlobalReceiver(C2S_AGENT_ACTION, (server, player, handler, buf, responseSender) -> {
-            String rawJson = buf.readString(32767);
-            server.execute(() -> handleAgentAction(server, player, rawJson, registry, configManager));
-        });
+        if (!REGISTERED.compareAndSet(false, true)) {
+            return;
+        }
 
-        // 3. Client updates LLM configuration from the GUI
-        ServerPlayNetworking.registerGlobalReceiver(C2S_UPDATE_CONFIG, (server, player, handler, buf, responseSender) -> {
-            String rawJson = buf.readString(32767);
-            server.execute(() -> handleConfigUpdate(server, player, rawJson, registry, configManager));
-        });
+        int id = 0;
+        CHANNEL.registerMessage(id++, S2CSyncStatePacket.class,
+                S2CSyncStatePacket::encode, S2CSyncStatePacket::decode, S2CSyncStatePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(id++, S2CToastPacket.class,
+                S2CToastPacket::encode, S2CToastPacket::decode, S2CToastPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(id++, S2COpenGuiPacket.class,
+                S2COpenGuiPacket::encode, S2COpenGuiPacket::decode, S2COpenGuiPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
-        // 4. Client runs a live API connectivity test from the GUI
-        ServerPlayNetworking.registerGlobalReceiver(C2S_TEST_API, (server, player, handler, buf, responseSender) -> {
-            String rawJson = buf.readString(32767);
-            server.execute(() -> handleTestApi(server, player, rawJson, configManager, llmClient));
-        });
+        CHANNEL.registerMessage(id++, C2SRequestStatePacket.class,
+                C2SRequestStatePacket::encode, C2SRequestStatePacket::decode, C2SRequestStatePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, C2SAgentActionPacket.class,
+                C2SAgentActionPacket::encode, C2SAgentActionPacket::decode, C2SAgentActionPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, C2SUpdateConfigPacket.class,
+                C2SUpdateConfigPacket::encode, C2SUpdateConfigPacket::decode, C2SUpdateConfigPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, C2STestApiPacket.class,
+                C2STestApiPacket::encode, C2STestApiPacket::decode, C2STestApiPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
 
-    public static void sendOpenGui(ServerPlayerEntity player, AiPlayerRegistry registry, ConfigManager configManager) {
+    // ---- Server -> Client helpers ----
+
+    public static void sendOpenGui(ServerPlayer player, AiPlayerRegistry registry, ConfigManager configManager) {
         sendStateSync(player, registry, configManager);
-        ServerPlayNetworking.send(player, S2C_OPEN_GUI, PacketByteBufs.empty());
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new S2COpenGuiPacket());
     }
 
     public static void sendStateSync(
-            ServerPlayerEntity player,
+            ServerPlayer player,
             AiPlayerRegistry registry,
             ConfigManager configManager
     ) {
@@ -87,11 +259,11 @@ public final class SynapsePackets {
         for (SynapseAgent agent : registry.getAllAgents()) {
             SynapseServerPlayer p = agent.getPlayer();
             JsonObject a = new JsonObject();
-            a.addProperty("name", p.getEntityName());
+            a.addProperty("name", p.getScoreboardName());
             a.addProperty("mode", agent.getMode().id());
             a.addProperty("hp", Math.round(p.getHealth() * 10.0) / 10.0);
             a.addProperty("maxHp", Math.round(p.getMaxHealth() * 10.0) / 10.0);
-            a.addProperty("food", p.getHungerManager().getFoodLevel());
+            a.addProperty("food", p.getFoodData().getFoodLevel());
             a.addProperty("x", p.getBlockX());
             a.addProperty("y", p.getBlockY());
             a.addProperty("z", p.getBlockZ());
@@ -118,27 +290,25 @@ public final class SynapsePackets {
         cfgObj.addProperty("defaultPersona", cfg.defaultPersona);
         root.add("config", cfgObj);
 
-        PacketByteBuf out = PacketByteBufs.create();
-        out.writeString(GSON.toJson(root), 65536);
-        ServerPlayNetworking.send(player, S2C_SYNC_STATE, out);
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new S2CSyncStatePacket(GSON.toJson(root)));
     }
 
-    public static void sendToast(ServerPlayerEntity player, boolean success, String message) {
+    public static void sendToast(ServerPlayer player, boolean success, String message) {
         JsonObject obj = new JsonObject();
         obj.addProperty("success", success);
         obj.addProperty("message", message == null ? "" : message);
-        PacketByteBuf out = PacketByteBufs.create();
-        out.writeString(GSON.toJson(obj), 4096);
-        ServerPlayNetworking.send(player, S2C_TOAST, out);
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new S2CToastPacket(GSON.toJson(obj)));
     }
 
-    private static boolean hasManagePermission(MinecraftServer server, ServerPlayerEntity player) {
-        return server.isSingleplayer() || player.hasPermissionLevel(2);
+    private static boolean hasManagePermission(MinecraftServer server, ServerPlayer player) {
+        return server.isSingleplayer() || player.hasPermissions(2);
     }
+
+    // ---- Server-side request handlers ----
 
     private static void handleAgentAction(
             MinecraftServer server,
-            ServerPlayerEntity sender,
+            ServerPlayer sender,
             String rawJson,
             AiPlayerRegistry registry,
             ConfigManager configManager
@@ -161,10 +331,10 @@ public final class SynapsePackets {
         switch (op) {
             case "spawn" -> {
                 AgentMode mode = AgentMode.fromString(str(req, "mode"));
-                Vec3d look = sender.getRotationVec(1.0f);
-                Vec3d pos = sender.getPos().add(look.x * 2.0, 0.0, look.z * 2.0);
+                Vec3 look = sender.getViewVector(1.0f);
+                Vec3 pos = sender.position().add(look.x * 2.0, 0.0, look.z * 2.0);
                 var result = registry.spawnAgent(
-                        server, sender.getServerWorld(), name, pos, sender.getYaw() + 180.0f, 0.0f, mode, null
+                        server, sender.serverLevel(), name, pos, sender.getYRot() + 180.0f, 0.0f, mode, null
                 );
                 sendToast(sender, result.success(), result.message());
             }
@@ -180,8 +350,8 @@ public final class SynapsePackets {
                 } else if (msg.isBlank()) {
                     sendToast(sender, false, "请输入指令或对话内容。");
                 } else {
-                    agent.receivePlayerMessage(sender.getEntityName(), msg);
-                    sendToast(sender, true, "已发送给 " + agent.getPlayer().getEntityName() + "，正在思考...");
+                    agent.receivePlayerMessage(sender.getScoreboardName(), msg);
+                    sendToast(sender, true, "已发送给 " + agent.getPlayer().getScoreboardName() + "，正在思考...");
                 }
             }
             case "mode" -> {
@@ -191,7 +361,7 @@ public final class SynapsePackets {
                 } else {
                     AgentMode nextMode = AgentMode.fromString(str(req, "mode"));
                     agent.setMode(nextMode);
-                    sendToast(sender, true, agent.getPlayer().getEntityName() + " 已切换为 " + nextMode.id() + " 模式");
+                    sendToast(sender, true, agent.getPlayer().getScoreboardName() + " 已切换为 " + nextMode.id() + " 模式");
                 }
             }
             case "persona" -> {
@@ -203,7 +373,7 @@ public final class SynapsePackets {
                     sendToast(sender, false, "人设内容不能为空。");
                 } else {
                     agent.setPersona(persona);
-                    sendToast(sender, true, "已更新 " + agent.getPlayer().getEntityName() + " 的性格人设");
+                    sendToast(sender, true, "已更新 " + agent.getPlayer().getScoreboardName() + " 的性格人设");
                 }
             }
             case "stop" -> {
@@ -212,7 +382,7 @@ public final class SynapsePackets {
                     sendToast(sender, false, "未找到 AI 玩家 " + name);
                 } else {
                     agent.cancelActiveSkill("玩家从面板中止了行动。");
-                    sendToast(sender, true, "已停止 " + agent.getPlayer().getEntityName() + " 当前任务");
+                    sendToast(sender, true, "已停止 " + agent.getPlayer().getScoreboardName() + " 当前任务");
                 }
             }
             case "teleport_here" -> {
@@ -220,10 +390,10 @@ public final class SynapsePackets {
                 if (agent == null) {
                     sendToast(sender, false, "未找到 AI 玩家 " + name);
                 } else {
-                    Vec3d look = sender.getRotationVec(1.0f);
-                    Vec3d target = sender.getPos().add(look.x * 2.0, 0.0, look.z * 2.0);
-                    agent.getPlayer().teleport(sender.getServerWorld(), target.x, target.y, target.z, sender.getYaw() + 180.0f, 0.0f);
-                    sendToast(sender, true, "已将 " + agent.getPlayer().getEntityName() + " 传送到你身边");
+                    Vec3 look = sender.getViewVector(1.0f);
+                    Vec3 target = sender.position().add(look.x * 2.0, 0.0, look.z * 2.0);
+                    agent.getPlayer().teleportTo(sender.serverLevel(), target.x, target.y, target.z, sender.getYRot() + 180.0f, 0.0f);
+                    sendToast(sender, true, "已将 " + agent.getPlayer().getScoreboardName() + " 传送到你身边");
                 }
             }
             case "quick_follow" -> {
@@ -231,9 +401,9 @@ public final class SynapsePackets {
                 if (agent == null) {
                     sendToast(sender, false, "未找到 AI 玩家 " + name);
                 } else {
-                    agent.executeDirectSkill(new FollowPlayerSkill(sender.getEntityName(), 3.0),
-                            "正在跟随 " + sender.getEntityName());
-                    sendToast(sender, true, agent.getPlayer().getEntityName() + " 开始跟随你！");
+                    agent.executeDirectSkill(new FollowPlayerSkill(sender.getScoreboardName(), 3.0),
+                            "正在跟随 " + sender.getScoreboardName());
+                    sendToast(sender, true, agent.getPlayer().getScoreboardName() + " 开始跟随你！");
                 }
             }
             case "quick_gather_wood" -> {
@@ -242,7 +412,7 @@ public final class SynapsePackets {
                     sendToast(sender, false, "未找到 AI 玩家 " + name);
                 } else {
                     agent.executeDirectSkill(new GatherBlockSkill("log", 8), "正在砍伐附近树木 (目标 8 个原木)");
-                    sendToast(sender, true, agent.getPlayer().getEntityName() + " 开始去砍树！");
+                    sendToast(sender, true, agent.getPlayer().getScoreboardName() + " 开始去砍树！");
                 }
             }
             case "quick_gather_stone" -> {
@@ -251,7 +421,7 @@ public final class SynapsePackets {
                     sendToast(sender, false, "未找到 AI 玩家 " + name);
                 } else {
                     agent.executeDirectSkill(new GatherBlockSkill("stone", 12), "正在开采石头 (目标 12 个)");
-                    sendToast(sender, true, agent.getPlayer().getEntityName() + " 开始去挖石头！");
+                    sendToast(sender, true, agent.getPlayer().getScoreboardName() + " 开始去挖石头！");
                 }
             }
             case "quick_shelter" -> {
@@ -260,7 +430,7 @@ public final class SynapsePackets {
                     sendToast(sender, false, "未找到 AI 玩家 " + name);
                 } else {
                     agent.executeDirectSkill(new BuildShelterSkill(), "正在建造 5x5x3 庇护所");
-                    sendToast(sender, true, agent.getPlayer().getEntityName() + " 开始搭庇护所！");
+                    sendToast(sender, true, agent.getPlayer().getScoreboardName() + " 开始搭庇护所！");
                 }
             }
             default -> sendToast(sender, false, "未知操作: " + op);
@@ -271,7 +441,7 @@ public final class SynapsePackets {
 
     private static void handleConfigUpdate(
             MinecraftServer server,
-            ServerPlayerEntity sender,
+            ServerPlayer sender,
             String rawJson,
             AiPlayerRegistry registry,
             ConfigManager configManager
@@ -319,7 +489,7 @@ public final class SynapsePackets {
 
     private static void handleTestApi(
             MinecraftServer server,
-            ServerPlayerEntity sender,
+            ServerPlayer sender,
             String rawJson,
             ConfigManager configManager,
             OpenAiCompatibleClient llmClient
