@@ -1,11 +1,19 @@
 pluginManagement {
     repositories {
+        if (System.getenv('CI')) {
+            maven {
+                name = 'Google Maven Central Mirror'
+                url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+            }
+        }
         gradlePluginPortal()
         maven {
             name = 'MinecraftForge'
             url = 'https://maven.minecraftforge.net/'
         }
-        mavenCentral()
+        if (!System.getenv('CI')) {
+            mavenCentral()
+        }
     }
 }
 

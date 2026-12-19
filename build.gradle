@@ -43,7 +43,25 @@ minecraft {
 }
 
 repositories {
-    mavenCentral()
+    if (System.getenv('CI')) {
+        maven {
+            name = 'Google Maven Central Mirror'
+            url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+        }
+    } else {
+        mavenCentral()
+    }
+}
+
+// In CI environments (e.g., GitHub Actions), rewrite Maven Central URLs—including any added later by
+// ForgeGradle during afterEvaluate—to Google's official Maven Central mirror to avoid HTTP 429 rate limits.
+if (System.getenv('CI')) {
+    repositories.withType(MavenArtifactRepository).all { repo ->
+        String u = repo.url?.toString() ?: ''
+        if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) {
+            repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
+    }
 }
 
 dependencies {
