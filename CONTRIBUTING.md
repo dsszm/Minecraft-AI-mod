@@ -9,6 +9,14 @@
 - **严禁直接复制或搬运第三方模组源码**；
 - 若新功能在设计阶段参考了外部开源项目或论文，请在 [REFERENCES.md](./REFERENCES.md) 中如实注明参考来源与原创差异。
 
+## 贡献许可（重要）
+
+向本项目提交 Issue、Pull Request 或其他贡献，即表示您同意：
+
+- 您的贡献内容以本项目的 [MIT License](./LICENSE) 授权发布；
+- 您保证所提交内容为您原创，或您有权以该许可授权，且不包含第三方专有代码；
+- 如参考了外部开源项目，请在 [REFERENCES.md](./REFERENCES.md) 中如实注明。
+
 ## 开发环境准备
 
 - **JDK**: Java 17 (推荐 Eclipse Temurin 17 或 Microsoft OpenJDK 17)
